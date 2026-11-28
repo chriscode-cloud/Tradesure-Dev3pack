@@ -487,6 +487,47 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "upsert_profile",
+      "discriminator": [
+        251,
+        125,
+        249,
+        233,
+        196,
+        180,
+        251,
+        76
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "profile",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "bio",
+          "type": "string"
+        },
+        {
+          "name": "avatar",
+          "type": "string"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -514,6 +555,19 @@
         196,
         244,
         190
+      ]
+    },
+    {
+      "name": "UserProfile",
+      "discriminator": [
+        32,
+        37,
+        119,
+        205,
+        179,
+        180,
+        13,
+        194
       ]
     }
   ],
@@ -621,6 +675,19 @@
         143,
         234
       ]
+    },
+    {
+      "name": "ProfileUpdated",
+      "discriminator": [
+        186,
+        248,
+        62,
+        98,
+        112,
+        98,
+        161,
+        252
+      ]
     }
   ],
   "errors": [
@@ -718,6 +785,21 @@
       "code": 6018,
       "name": "VaultNotEmpty",
       "msg": "The vault still holds funds"
+    },
+    {
+      "code": 6019,
+      "name": "InvalidProfileName",
+      "msg": "Display name must be 1 to 40 bytes"
+    },
+    {
+      "code": 6020,
+      "name": "ProfileBioTooLong",
+      "msg": "Bio is longer than 160 bytes"
+    },
+    {
+      "code": 6021,
+      "name": "ProfileAvatarTooLong",
+      "msg": "Avatar link is longer than 120 bytes"
     }
   ],
   "types": [
@@ -1133,6 +1215,58 @@
         "fields": [
           {
             "name": "trade",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "UserProfile",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "bio",
+            "type": "string"
+          },
+          {
+            "name": "avatar",
+            "type": "string"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "updated_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProfileUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
             "type": "pubkey"
           },
           {

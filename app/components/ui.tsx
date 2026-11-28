@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { copyText } from "@/lib/clipboard";
 import { explorerAddress } from "@/lib/config";
 import { shortAddr } from "@/lib/format";
@@ -60,6 +60,17 @@ export function Input({ invalid, flagged, className = "", ...rest }: InputHTMLAt
       {...rest}
       className={`h-11 w-full rounded-xl border bg-white/90 px-3.5 text-sm text-ink shadow-sm outline-none transition placeholder:text-muted/70 focus:ring-2 ${
         invalid ? "border-clay focus:ring-clay/20" : flagged ? "border-marigold bg-marigold-100/40 focus:ring-marigold/30" : "border-line focus:border-forest focus:ring-forest/15"
+      } ${className}`}
+    />
+  );
+}
+
+export function Textarea({ invalid, className = "", ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }) {
+  return (
+    <textarea
+      {...rest}
+      className={`min-h-24 w-full rounded-xl border bg-white/90 px-3.5 py-2.5 text-sm text-ink shadow-sm outline-none transition placeholder:text-muted/70 focus:ring-2 ${
+        invalid ? "border-clay focus:ring-clay/20" : "border-line focus:border-forest focus:ring-forest/15"
       } ${className}`}
     />
   );

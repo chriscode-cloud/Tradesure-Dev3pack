@@ -35,6 +35,16 @@ export function explorerAddress(address: string) {
 export function evidenceHref(uri: string) {
   return uri.startsWith("ipfs://") ? IPFS_GATEWAY + uri.slice("ipfs://".length) : uri;
 }
+
+/** Only render http(s) links from untrusted on-chain strings. */
+export function safeWebHref(uri: string): string | null {
+  try {
+    const url = new URL(evidenceHref(uri.trim()));
+    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 export function appOrigin() {
   if (typeof window !== "undefined") return window.location.origin;
   return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";

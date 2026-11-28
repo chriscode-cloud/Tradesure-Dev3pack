@@ -47,7 +47,7 @@ Details:
 | `/new` | Seller | Local assistant + editable form → plain-language review → sign `create_trade` → WhatsApp share |
 | `/pay/[trade]` | Buyer | Mobile-first terms page, seller badge, balance check, `fund_trade` |
 | `/trade/[trade]` | Seller, buyer | Per-part actions shown only to the party allowed now, chain-clock countdowns, evidence verify, timeline with Explorer links, live via `onAccountChange` |
-| `/profile/[wallet]` | Anyone | `SellerStats` + trade list |
+| `/profile/[wallet]` | Anyone | `UserProfile` + `SellerStats` + trade list; the wallet owner can edit its profile |
 | `/dashboard` | Seller, buyer | Selling / buying tabs, status filter |
 
 ## Layout
@@ -57,7 +57,7 @@ app/                  routes, including app/api/auth/* (server-side sign-in)
 components/           UI kit, header, providers, per-page components
 lib/auth/             server session store + browser API client
 lib/config.ts         env, constants, explorer links
-lib/program.ts        Anchor client, PDA helpers, decoding, reads (memcmp on seller/buyer)
+lib/program.ts        Anchor client, PDA helpers, decoding, reads (memcmp on seller/buyer, profile/stats PDAs)
 lib/actions.ts        one builder per instruction + send/confirm + error explanation
 lib/rules.ts          which buttons each party sees (mirrors spec §4.3 / §5.1 table)
 lib/timeline.ts       event history from transaction logs
@@ -79,11 +79,13 @@ Corrections to the spec, and why:
 6. **Review window can be set in minutes** on the form, so the 60-second demo window is possible without a special mode.
 7. Two error codes added at the end of the list: `CancelNotRequested` (6017) and `VaultNotEmpty` (6018).
 8. Arbitrator accounts and dispute resolution have been removed end-to-end. A delivered part is either approved by the buyer or paid automatically when the review window ends; the buyer can reclaim funds if the seller misses a deadline.
+9. `upsert_profile(name, bio, avatar)` writes a public `UserProfile` at PDA `["profile", owner]` so the profile screen reads real account data instead of local state. Names are 1–40 bytes, bios up to 160, avatar links up to 120. Errors 6019–6021 validate those limits.
 
 ### Account lists the frontend sends (`accountsStrict`)
 
 | Instruction | Accounts |
 | --- | --- |
+| `upsert_profile(name, bio, avatar)` | owner (signer, mut), profile (init_if_needed at `["profile", owner]`), system_program |
 | `create_trade(trade_id u64, title, milestones Vec<{amount u64, deadline i64, label [u8;32]}>, review_window i64)` | seller (signer, mut), buyer, mint, trade (init), vault (init ATA of trade), seller_stats (init_if_needed), token_program, associated_token_program, system_program |
 | `fund_trade()` | buyer (signer), trade, mint, buyer_token, vault, token_program |
 | `cancel_trade()` | seller (signer), trade, mint, vault, token_program |
@@ -97,4 +99,4 @@ Corrections to the spec, and why:
 
 The frontend prepends an idempotent "create associated token account" instruction for every payout destination, so the program can require that `seller_token` / `buyer_token` already exist instead of using `init_if_needed`.
 
-`Trade` field order matters: `seller` and `buyer` must stay the first two fields (byte offsets 8 and 40) because the dashboard filters on them. The program changed to remove arbitration, so the backend team must redeploy and publish the matching IDL.
+`Trade` field order matters: `seller` and `buyer` must stay the first two fields (byte offsets 8 and 40) because the dashboard filters on them. `UserProfile` field order matters too: `owner`, `name`, `bio`, `avatar`, `created_at`, `updated_at`, `bump`. The program changed to remove arbitration and add profiles, so the backend team must redeploy and publish the matching IDL before profile saves will confirm on devnet.

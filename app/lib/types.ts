@@ -43,6 +43,15 @@ export interface SellerStats {
   volumeReleased: bigint;
 }
 
+export interface UserProfile {
+  owner: PublicKey;
+  name: string;
+  bio: string;
+  avatar: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export type Role = "seller" | "buyer" | "viewer";
 
 export interface TimelineEvent {

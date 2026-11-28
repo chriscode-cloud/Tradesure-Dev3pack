@@ -6,12 +6,15 @@ import { Buffer } from "buffer";
 import rawIdl from "@/idl/tradesure.json";
 import { PROGRAM_ID } from "./config";
 import { bytesToLabel } from "./format";
-import type { Milestone, MilestoneStatus, SellerStats, Trade, TradeStatus } from "./types";
+import type { Milestone, MilestoneStatus, SellerStats, Trade, TradeStatus, UserProfile } from "./types";
 
 export const IDL = { ...rawIdl, address: PROGRAM_ID.toBase58() } as unknown as Idl;
 
 /** Byte offsets inside the Trade account (after the 8-byte discriminator), used for memcmp filters. */
 export const TRADE_OFFSETS = { seller: 8, buyer: 40 } as const;
+
+/** Mirrors the program's profile string limits in bytes. */
+export const PROFILE_LIMITS = { name: 40, bio: 160, avatar: 120 } as const;
 
 const readonlyWallet: AnchorWallet = {
   publicKey: PublicKey.default,
@@ -48,6 +51,10 @@ export function tradePda(seller: PublicKey, tradeId: bigint) {
 
 export function statsPda(seller: PublicKey) {
   return PublicKey.findProgramAddressSync([Buffer.from("stats"), seller.toBuffer()], PROGRAM_ID)[0];
+}
+
+export function profilePda(owner: PublicKey) {
+  return PublicKey.findProgramAddressSync([Buffer.from("profile"), owner.toBuffer()], PROGRAM_ID)[0];
 }
 
 export function vaultAddress(trade: PublicKey, mint: PublicKey, tokenProgram: PublicKey) {
@@ -126,6 +133,17 @@ export function decodeStats(raw: any): SellerStats {
   };
 }
 
+export function decodeProfile(raw: any): UserProfile {
+  return {
+    owner: raw.owner,
+    name: String(raw.name ?? ""),
+    bio: String(raw.bio ?? ""),
+    avatar: String(raw.avatar ?? ""),
+    createdAt: num(raw.createdAt),
+    updatedAt: num(raw.updatedAt),
+  };
+}
+
 // ---------- Reads ----------
 
 export async function fetchTrade(program: TradesureProgram, address: PublicKey): Promise<Trade | null> {
@@ -147,6 +165,11 @@ export async function fetchTradesBy(
 export async function fetchStats(program: TradesureProgram, seller: PublicKey): Promise<SellerStats | null> {
   const raw = await (program.account as any).sellerStats.fetchNullable(statsPda(seller));
   return raw ? decodeStats(raw) : null;
+}
+
+export async function fetchProfile(program: TradesureProgram, owner: PublicKey): Promise<UserProfile | null> {
+  const raw = await (program.account as any).userProfile.fetchNullable(profilePda(owner));
+  return raw ? decodeProfile(raw) : null;
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

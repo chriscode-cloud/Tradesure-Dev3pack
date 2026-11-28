@@ -1,35 +1,59 @@
 "use client";
 
-import { useMemo } from "react";
-import { explorerAddress } from "@/lib/config";
+import { useEffect, useMemo, useState } from "react";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { explorerAddress, safeWebHref } from "@/lib/config";
 import { formatUsdc } from "@/lib/format";
 import { useProfile } from "@/lib/hooks";
-import { parsePubkey, statsPda } from "@/lib/program";
+import { parsePubkey, profilePda, statsPda } from "@/lib/program";
 import { reliability } from "@/lib/rules";
 import { CheckCircle, ExternalLink, Shield } from "@/components/Icons";
+import { useConnectWallet } from "./ConnectWalletProvider";
+import { ProfileEditor } from "./ProfileEditor";
 import { Address, Button, EmptyState, Loading, Notice, PageHeading, Stat } from "./ui";
 import { TradeRow } from "./TradeRow";
 
 export function ProfileView({ wallet }: { wallet: string }) {
+  const { publicKey } = useWallet();
+  const { authenticated } = useConnectWallet();
   const key = useMemo(() => parsePubkey(wallet), [wallet]);
-  const { stats, trades, loading, refreshing, error, fetchedAt, refresh } = useProfile(wallet);
+  const { profile, stats, trades, loading, refreshing, error, fetchedAt, refresh } = useProfile(wallet);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    setEditing(false);
+  }, [wallet]);
 
   if (!key) return <main className="mx-auto max-w-xl px-4 py-12"><Notice tone="error">That isn&rsquo;t a valid wallet address.</Notice></main>;
   if (loading) return <Loading />;
 
+  const isMine = Boolean(authenticated && publicKey && key.equals(publicKey));
   const r = stats ? reliability(stats) : null;
   // Account status sits after a variable-length title, so it can't be memcmp-filtered; filter here.
   const completed = trades.filter((t) => t.status === "Completed");
   const active = trades.filter((t) => t.status === "Funded");
   const updated = fetchedAt ? new Date(fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+  const avatarHref = profile ? safeWebHref(profile.avatar) : null;
+  const initials = profile?.name.trim().slice(0, 2).toUpperCase() || "TS";
+  const profileUpdated = profile ? new Date(profile.updatedAt * 1000).toLocaleDateString() : null;
 
   return (
     <main className="mx-auto w-full max-w-[1240px] px-4 pb-28 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
       <PageHeading
         title={<span className="flex flex-wrap items-center gap-3"><Shield className="h-8 w-8 text-forest" /><Address value={key.toBase58()} chars={6} /></span>}
-        description="Onchain record, read directly from the TradeSure program."
+        description="Profile and onchain record, read directly from the TradeSure program."
       >
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {profile && (
+            <a
+              href={explorerAddress(profilePda(key).toBase58())}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-forest-100 px-3.5 py-2 text-xs font-semibold text-forest transition hover:bg-forest/15"
+            >
+              <CheckCircle className="h-4 w-4" /> Profile onchain <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
           {stats && !error && (
             <a
               href={explorerAddress(statsPda(key).toBase58())}
@@ -37,7 +61,7 @@ export function ProfileView({ wallet }: { wallet: string }) {
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 rounded-full bg-forest-100 px-3.5 py-2 text-xs font-semibold text-forest transition hover:bg-forest/15"
             >
-              <CheckCircle className="h-4 w-4" /> Verified onchain <ExternalLink className="h-3 w-3" />
+              <CheckCircle className="h-4 w-4" /> Record onchain <ExternalLink className="h-3 w-3" />
             </a>
           )}
           <Button variant="secondary" size="sm" loading={refreshing} onClick={() => void refresh()}>
@@ -52,6 +76,46 @@ export function ProfileView({ wallet }: { wallet: string }) {
       </p>
 
       {error && <Notice tone="error" title="Couldn't read every detail">{error}</Notice>}
+
+      <section className="mb-6 overflow-hidden rounded-2xl border border-line bg-card p-5 shadow-card sm:p-6">
+        <div className="flex flex-wrap items-start gap-4">
+          {avatarHref ? (
+            // On-chain strings are untrusted: only http(s) URLs reach src.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarHref} alt="" referrerPolicy="no-referrer" className="h-16 w-16 shrink-0 rounded-2xl border border-line object-cover" />
+          ) : (
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-forest-100 font-display text-xl font-semibold text-forest">
+              {initials}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Onchain profile</p>
+            <h2 className="mt-0.5 font-display text-2xl font-semibold tracking-tight">
+              {error && !profile ? "Profile unavailable" : profile?.name || "No profile yet"}
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted">
+              {profile?.bio || (isMine
+                ? "Add a name and short bio so buyers know who they're dealing with."
+                : "This wallet hasn't published a profile yet.")}
+            </p>
+            {profileUpdated && <p className="mt-2 text-xs text-muted">Last updated {profileUpdated}</p>}
+          </div>
+          {isMine && (
+            <Button variant="secondary" size="sm" onClick={() => setEditing((value) => !value)}>
+              {editing ? "Close editor" : profile ? "Edit profile" : "Create profile"}
+            </Button>
+          )}
+        </div>
+        {isMine && editing && (
+          <ProfileEditor
+            profile={profile}
+            onSaved={() => {
+              setEditing(false);
+              void refresh();
+            }}
+          />
+        )}
+      </section>
 
       {stats ? (
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Seller statistics">

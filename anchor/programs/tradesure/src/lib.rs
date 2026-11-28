@@ -14,6 +14,9 @@ pub const MAX_MILESTONES: usize = 3;
 pub const MIN_REVIEW_WINDOW: i64 = 60;
 pub const MAX_TITLE_LEN: usize = 64;
 pub const MAX_URI_LEN: usize = 100;
+pub const MAX_PROFILE_NAME_LEN: usize = 40;
+pub const MAX_PROFILE_BIO_LEN: usize = 160;
+pub const MAX_PROFILE_AVATAR_LEN: usize = 120;
 
 #[program]
 pub mod tradesure {
@@ -123,6 +126,53 @@ pub mod tradesure {
             seller,
             buyer,
             total_amount,
+            timestamp: now,
+        });
+        Ok(())
+    }
+
+    // --------------------------------------------------------------- profile
+
+    /// Creates or updates the caller's public profile. The PDA is derived from
+    /// the signer, so a wallet can only ever write its own profile.
+    pub fn upsert_profile(
+        ctx: Context<UpsertProfile>,
+        name: String,
+        bio: String,
+        avatar: String,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        require!(
+            !name.trim().is_empty() && name.as_bytes().len() <= MAX_PROFILE_NAME_LEN,
+            TradesureError::InvalidProfileName
+        );
+        require!(
+            bio.as_bytes().len() <= MAX_PROFILE_BIO_LEN,
+            TradesureError::ProfileBioTooLong
+        );
+        require!(
+            avatar.as_bytes().len() <= MAX_PROFILE_AVATAR_LEN,
+            TradesureError::ProfileAvatarTooLong
+        );
+
+        let owner = ctx.accounts.owner.key();
+        let profile = &mut ctx.accounts.profile;
+        require!(
+            profile.owner == Pubkey::default() || profile.owner == owner,
+            TradesureError::Unauthorized
+        );
+        if profile.owner == Pubkey::default() {
+            profile.owner = owner;
+            profile.created_at = now;
+            profile.bump = ctx.bumps.profile;
+        }
+        profile.name = name;
+        profile.bio = bio;
+        profile.avatar = avatar;
+        profile.updated_at = now;
+
+        emit!(ProfileUpdated {
+            owner,
             timestamp: now,
         });
         Ok(())
@@ -822,6 +872,22 @@ pub struct SellerStats {
     pub bump: u8,
 }
 
+/// Public, self-published profile. PDA: ["profile", owner].
+#[account]
+#[derive(InitSpace)]
+pub struct UserProfile {
+    pub owner: Pubkey,
+    #[max_len(40)]
+    pub name: String,
+    #[max_len(160)]
+    pub bio: String,
+    #[max_len(120)]
+    pub avatar: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub bump: u8,
+}
+
 // ------------------------------------------------------------------ events
 
 #[event]
@@ -886,9 +952,15 @@ pub struct TradeCompleted {
     pub timestamp: i64,
 }
 
+#[event]
+pub struct ProfileUpdated {
+    pub owner: Pubkey,
+    pub timestamp: i64,
+}
+
 // ------------------------------------------------------------------ errors
 
-/// Codes 6000..=6019 and messages mirror `app/idl/tradesure.json` exactly.
+/// Codes 6000..=6021 and messages mirror `app/idl/tradesure.json` exactly.
 #[error_code]
 pub enum TradesureError {
     #[msg("A trade needs 1 to 3 milestones")]
@@ -929,6 +1001,12 @@ pub enum TradesureError {
     CancelNotRequested,
     #[msg("The vault still holds funds")]
     VaultNotEmpty,
+    #[msg("Display name must be 1 to 40 bytes")]
+    InvalidProfileName,
+    #[msg("Bio is longer than 160 bytes")]
+    ProfileBioTooLong,
+    #[msg("Avatar link is longer than 120 bytes")]
+    ProfileAvatarTooLong,
 }
 
 // ----------------------------------------------------------- account contexts
@@ -968,6 +1046,21 @@ pub struct CreateTrade<'info> {
     pub seller_stats: Account<'info, SellerStats>,
     pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct UpsertProfile<'info> {
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    #[account(
+        init_if_needed,
+        payer = owner,
+        space = 8 + UserProfile::INIT_SPACE,
+        seeds = [b"profile", owner.key().as_ref()],
+        bump
+    )]
+    pub profile: Account<'info, UserProfile>,
     pub system_program: Program<'info, System>,
 }
 

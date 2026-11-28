@@ -4,13 +4,19 @@ import { ASSOCIATED_TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInst
 import { ComputeBudgetProgram, Connection, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import rawIdl from "@/idl/tradesure.json";
 import { labelToBytes } from "./format";
-import { type TradesureProgram, randomTradeId, statsPda, tokenProgramFor, tradePda, vaultAddress } from "./program";
+import { type TradesureProgram, profilePda, randomTradeId, statsPda, tokenProgramFor, tradePda, vaultAddress } from "./program";
 import type { Trade } from "./types";
 
 // ---------- Sending ----------
 
 export interface TxResult {
   signature: string;
+}
+
+export interface ProfileDraft {
+  name: string;
+  bio: string;
+  avatar: string;
 }
 
 export async function sendIxs(connection: Connection, wallet: WalletContextState, ixs: TransactionInstruction[]): Promise<TxResult> {
@@ -57,6 +63,17 @@ export function explainError(err: unknown): string {
 }
 
 // ---------- Helpers ----------
+
+export async function upsertProfileIx(program: TradesureProgram, owner: PublicKey, draft: ProfileDraft) {
+  return program.methods
+    .upsertProfile(draft.name, draft.bio, draft.avatar)
+    .accountsStrict({
+      owner,
+      profile: profilePda(owner),
+      systemProgram: SystemProgram.programId,
+    })
+    .instruction();
+}
 
 function ataIx(payer: PublicKey, owner: PublicKey, mint: PublicKey, tokenProgram: PublicKey) {
   const ata = getAssociatedTokenAddressSync(mint, owner, true, tokenProgram);
