@@ -1,9 +1,16 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+const publicAppUrl =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  // NEXT_PUBLIC_* is inlined at build time. On Vercel, fall back to the
+  // generated preview/deployment URL so sign-in messages show the right host.
+  env: { NEXT_PUBLIC_APP_URL: publicAppUrl },
   // The repo root has an empty lockfile from the build pack; trace from app/
   // so the standalone server is self-contained for Docker.
   outputFileTracingRoot: path.resolve(process.cwd()),
