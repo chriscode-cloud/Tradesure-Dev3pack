@@ -13,6 +13,8 @@ npm run dev                    # http://localhost:3000
 
 `.env` is gitignored. Keep all local keys and public config there; `.env.example` is the tracked template. Set `AUTH_SECRET` to a random string of at least 32 characters (`openssl rand -hex 32`) before deploying.
 
+Do not run `npm run build` while `npm run dev` is running: the production build rewrites `.next/` and the live dev server then serves a 404 for its stylesheet, so the app looks unstyled. If that happens, stop the dev server, delete `.next/`, and run `npm run dev` again.
+
 ## Sign-In with Solana (backend-owned)
 
 The browser never decides that a user is signed in. It only signs a message the server wrote:
