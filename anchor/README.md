@@ -6,9 +6,10 @@ All token accounts are `InterfaceAccount`s, so both SPL Token and Token-2022
 mints work. Delivered parts are either approved by the buyer or released
 automatically when the review window ends.
 
-> **Deployment required:** the devnet program must be updated to the current
-> instruction set below, then the matching IDL published, before the app can
-> use profile saves and the other new instructions.
+> **Deployed:** the current program is live on devnet at
+> `J9Nx1JbAyiJQxbzdKqTHnDHFLgith2dqfYV72oSwioTT`, with the matching IDL
+> published from `app/idl/tradesure.json`. The upgrade authority is the local
+> demo deployer keypair (`~/.config/solana/demo.json`).
 
 ## Toolchain
 

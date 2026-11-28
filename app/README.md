@@ -99,4 +99,4 @@ Corrections to the spec, and why:
 
 The frontend prepends an idempotent "create associated token account" instruction for every payout destination, so the program can require that `seller_token` / `buyer_token` already exist instead of using `init_if_needed`.
 
-`Trade` field order matters: `seller` and `buyer` must stay the first two fields (byte offsets 8 and 40) because the dashboard filters on them. `UserProfile` field order matters too: `owner`, `name`, `bio`, `avatar`, `created_at`, `updated_at`, `bump`. The program changed to remove third-party release flows and add profiles, so the backend team must redeploy and publish the matching IDL before profile saves will confirm on devnet.
+`Trade` field order matters: `seller` and `buyer` must stay the first two fields (byte offsets 8 and 40) because the dashboard filters on them. `UserProfile` field order matters too: `owner`, `name`, `bio`, `avatar`, `created_at`, `updated_at`, `bump`. The program has been redeployed and the matching IDL published on devnet, so profile saves confirm with the on-chain account layout shown here.
