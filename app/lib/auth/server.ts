@@ -34,25 +34,62 @@ function appUrl(): URL {
   }
 }
 
-/** Only the configured app origin may start or complete a sign-in. */
-export function isAllowedOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return true; // Non-browser callers (health checks, scripts).
-  try {
-    const parsed = new URL(origin).origin;
-    const allowed = new Set([appUrl().origin]);
-    for (const value of (process.env.AUTH_ALLOWED_ORIGINS ?? "").split(",")) {
-      try {
-        const extra = new URL(value.trim());
-        if (extra.protocol === "http:" || extra.protocol === "https:") allowed.add(extra.origin);
-      } catch {
-        // Ignore blank or malformed entries.
-      }
+function configuredOrigins(): Set<string> {
+  const allowed = new Set([appUrl().origin]);
+  for (const value of (process.env.AUTH_ALLOWED_ORIGINS ?? "").split(",")) {
+    try {
+      const extra = new URL(value.trim());
+      if (extra.protocol === "http:" || extra.protocol === "https:") allowed.add(extra.origin);
+    } catch {
+      // Ignore blank or malformed entries.
     }
-    return allowed.has(parsed);
-  } catch {
-    return false;
   }
+  return allowed;
+}
+
+/**
+ * The origin this request is allowed to sign in from, or null.
+ * A browser always sends Origin === the request URL's origin for same-origin
+ * calls, so accepting that origin makes the app work on any host/port without
+ * requiring AUTH_APP_URL to be updated. Only a separate frontend origin needs
+ * to be listed in AUTH_ALLOWED_ORIGINS.
+ */
+function hostOrigin(request: NextRequest): string | null {
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (!host) return null;
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  const protocol = forwardedProto || new URL(request.url).protocol.replace(":", "");
+  try {
+    return new URL(`${protocol}://${host.split(",")[0].trim()}`).origin;
+  } catch {
+    return null;
+  }
+}
+
+export function requestOrigin(request: NextRequest): string | null {
+  const header = request.headers.get("origin");
+  if (!header) return appUrl().origin; // Non-browser callers (health checks, scripts).
+  let origin: string;
+  try {
+    origin = new URL(header).origin;
+  } catch {
+    return null;
+  }
+  const allowed = configuredOrigins();
+  // A same-origin browser POST sends Origin matching the Host it called. Next
+  // may normalise request.url, so check the actual host headers as well.
+  for (const candidate of [new URL(request.url).origin, hostOrigin(request)]) {
+    if (candidate) allowed.add(candidate);
+  }
+  return allowed.has(origin) ? origin : null;
+}
+
+export function isAllowedOrigin(request: NextRequest): boolean {
+  return requestOrigin(request) !== null;
+}
+
+export function originError(request: NextRequest): string {
+  return `Unexpected origin (${request.headers.get("origin") ?? "unknown"}). Set AUTH_APP_URL or AUTH_ALLOWED_ORIGINS to include it.`;
 }
 
 let warnedAboutSecret = false;
@@ -86,13 +123,13 @@ export function parseAddress(value: unknown): string | null {
  * The server writes the exact message the wallet signs. The browser never
  * builds sign-in text, so it cannot shorten expiry or change the domain.
  */
-export function issueChallenge(address: string) {
+export function issueChallenge(address: string, origin: string) {
   const now = Date.now();
   for (const [nonce, entry] of store.challenges) {
     if (entry.consumed || entry.expiresAt <= now) store.challenges.delete(nonce);
   }
 
-  const url = appUrl();
+  const url = new URL(origin);
   const nonce = randomBytes(24).toString("base64url");
   const issuedAt = new Date(now).toISOString();
   const expiresAt = new Date(now + CHALLENGE_TTL_MS).toISOString();

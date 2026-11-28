@@ -28,7 +28,7 @@ Details:
 
 - The app shell, connected navigation and "sign" buttons require a backend-verified session for the currently connected wallet. A connected wallet on its own is not treated as authenticated.
 - Challenges expire after 5 minutes and are single-use. Sessions last 7 days and are revoked on sign-out.
-- `AUTH_APP_URL` (or `NEXT_PUBLIC_APP_URL`) fixes the domain in the message. Browser POSTs from other origins are rejected; add trusted origins to `AUTH_ALLOWED_ORIGINS` if needed.
+- Requests from the app's own origin are accepted automatically, whatever host/port serves it (`localhost`, `127.0.0.1`, a preview URL, etc.). `AUTH_APP_URL` (or `NEXT_PUBLIC_APP_URL`) sets the domain shown in the message. Only a separate frontend origin calling this API must be added to `AUTH_ALLOWED_ORIGINS`.
 - Challenges and revocations live in process memory. For multiple server instances, replace the two collections in `lib/auth/server.ts` with a shared store; the signed cookie itself needs no shared state.
 - Nothing here replaces on-chain signatures: trade instructions still require the wallet to sign transactions.
 

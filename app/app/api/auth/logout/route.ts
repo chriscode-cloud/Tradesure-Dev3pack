@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isAllowedOrigin, revokeSession, sessionCookieOptions, verifySessionToken } from "@/lib/auth/server";
+import { isAllowedOrigin, originError, revokeSession, sessionCookieOptions, verifySessionToken } from "@/lib/auth/server";
 import { SESSION_COOKIE } from "@/lib/auth/shared";
 
 export const runtime = "nodejs";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   if (!isAllowedOrigin(request)) {
-    return NextResponse.json({ error: "Sign-out was started from an unexpected origin." }, { status: 403 });
+    return NextResponse.json({ error: originError(request) }, { status: 403 });
   }
 
   const session = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);

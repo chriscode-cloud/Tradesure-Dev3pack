@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isAllowedOrigin, issueChallenge, parseAddress } from "@/lib/auth/server";
+import { issueChallenge, originError, parseAddress, requestOrigin } from "@/lib/auth/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
-  if (!isAllowedOrigin(request)) {
-    return NextResponse.json({ error: "Sign-in was started from an unexpected origin." }, { status: 403 });
+  const origin = requestOrigin(request);
+  if (!origin) {
+    return NextResponse.json({ error: originError(request) }, { status: 403 });
   }
 
   const body = await request.json().catch(() => null);
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "That doesn't look like a Solana wallet address." }, { status: 400 });
   }
 
-  return NextResponse.json(issueChallenge(address), {
+  return NextResponse.json(issueChallenge(address, origin), {
     headers: { "Cache-Control": "no-store" },
   });
 }

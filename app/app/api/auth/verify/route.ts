@@ -3,6 +3,7 @@ import {
   consumeChallenge,
   createSessionToken,
   isAllowedOrigin,
+  originError,
   sessionCookieOptions,
   verifySignature,
 } from "@/lib/auth/server";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   if (!isAllowedOrigin(request)) {
-    return NextResponse.json({ error: "Sign-in was started from an unexpected origin." }, { status: 403 });
+    return NextResponse.json({ error: originError(request) }, { status: 403 });
   }
 
   const body = await request.json().catch(() => null);
