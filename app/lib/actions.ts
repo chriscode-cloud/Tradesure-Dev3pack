@@ -1,0 +1,229 @@
+import { BN } from "@coral-xyz/anchor";
+import type { WalletContextState } from "@solana/wallet-adapter-react";
+import { ASSOCIATED_TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { ComputeBudgetProgram, Connection, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import rawIdl from "@/idl/tradesure.json";
+import { labelToBytes } from "./format";
+import { type TradesureProgram, randomTradeId, statsPda, tokenProgramFor, tradePda, vaultAddress } from "./program";
+import type { Trade } from "./types";
+
+// ---------- Sending ----------
+
+export interface TxResult {
+  signature: string;
+}
+
+export async function sendIxs(connection: Connection, wallet: WalletContextState, ixs: TransactionInstruction[]): Promise<TxResult> {
+  if (!wallet.publicKey || !wallet.sendTransaction) throw new Error("Connect your wallet first");
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight });
+  tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 5_000 }), ...ixs);
+  const signature = await wallet.sendTransaction(tx, connection, { preflightCommitment: "confirmed" });
+  const res = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+  if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
+  return { signature };
+}
+
+const ERRORS = new Map<number, string>(rawIdl.errors.map((e) => [e.code, e.msg]));
+
+/** Turn wallet / RPC / Anchor errors into one sentence a person can act on. */
+export function explainError(err: unknown): string {
+  const parts: string[] = [];
+  const visit = (e: unknown, depth = 0) => {
+    if (!e || depth > 4) return;
+    if (typeof e === "string") return void parts.push(e);
+    if (e instanceof Error) parts.push(e.message);
+    const o = e as { logs?: string[]; error?: unknown; cause?: unknown; transactionLogs?: string[] };
+    if (Array.isArray(o.logs)) parts.push(...o.logs);
+    if (Array.isArray(o.transactionLogs)) parts.push(...o.transactionLogs);
+    visit(o.error, depth + 1);
+    visit(o.cause, depth + 1);
+  };
+  visit(err);
+  const text = parts.join("\n");
+
+  const hex = text.match(/custom program error: 0x([0-9a-f]+)/i);
+  if (hex) {
+    const code = parseInt(hex[1], 16);
+    if (ERRORS.has(code)) return ERRORS.get(code)!;
+  }
+  const anchor = text.match(/Error Code: (\w+)\. Error Number: (\d+)\. Error Message: ([^\n.]+)/);
+  if (anchor) return ERRORS.get(Number(anchor[2])) ?? anchor[3];
+  if (/User rejected|rejected the request/i.test(text)) return "You cancelled the request in your wallet.";
+  if (/insufficient funds|insufficient lamports|0x1\b/i.test(text)) return "Not enough SOL or USDC in this wallet to cover the transaction.";
+  if (/AccountNotInitialized|could not find account|0xbc4/i.test(text)) return "A required account does not exist yet (is the program deployed and the token account created?).";
+  if (/blockhash not found|block height exceeded/i.test(text)) return "The network was slow and the request expired. Please try again.";
+  return parts[0]?.slice(0, 200) || "Something went wrong.";
+}
+
+// ---------- Helpers ----------
+
+function ataIx(payer: PublicKey, owner: PublicKey, mint: PublicKey, tokenProgram: PublicKey) {
+  const ata = getAssociatedTokenAddressSync(mint, owner, true, tokenProgram);
+  return { ata, ix: createAssociatedTokenAccountIdempotentInstruction(payer, ata, owner, mint, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID) };
+}
+
+async function tradeAccounts(program: TradesureProgram, trade: Trade) {
+  const tokenProgram = await tokenProgramFor(program.provider.connection, trade.mint);
+  return {
+    tokenProgram,
+    vault: vaultAddress(trade.address, trade.mint, tokenProgram),
+    sellerStats: statsPda(trade.seller),
+  };
+}
+
+// ---------- Instructions ----------
+
+export interface MilestoneDraft {
+  label: string;
+  amount: bigint;
+  deadline: number;
+}
+
+export async function buildCreateTrade(
+  program: TradesureProgram,
+  args: { seller: PublicKey; buyer: PublicKey; arbitrator: PublicKey; mint: PublicKey; title: string; milestones: MilestoneDraft[]; reviewWindow: number },
+) {
+  const tradeId = randomTradeId();
+  const trade = tradePda(args.seller, tradeId);
+  const tokenProgram = await tokenProgramFor(program.provider.connection, args.mint);
+  const ix = await program.methods
+    .createTrade(
+      new BN(tradeId.toString()),
+      args.title,
+      args.milestones.map((m) => ({ amount: new BN(m.amount.toString()), deadline: new BN(m.deadline), label: labelToBytes(m.label) })),
+      new BN(args.reviewWindow),
+    )
+    .accountsStrict({
+      seller: args.seller,
+      buyer: args.buyer,
+      arbitrator: args.arbitrator,
+      mint: args.mint,
+      trade,
+      vault: vaultAddress(trade, args.mint, tokenProgram),
+      sellerStats: statsPda(args.seller),
+      tokenProgram,
+      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    })
+    .instruction();
+  return { trade, tradeId, ixs: [ix] };
+}
+
+export async function buildFund(program: TradesureProgram, trade: Trade) {
+  const { tokenProgram, vault } = await tradeAccounts(program, trade);
+  const buyerToken = getAssociatedTokenAddressSync(trade.mint, trade.buyer, true, tokenProgram);
+  const ix = await program.methods
+    .fundTrade()
+    .accountsStrict({ buyer: trade.buyer, trade: trade.address, mint: trade.mint, buyerToken, vault, tokenProgram })
+    .instruction();
+  return [ix];
+}
+
+export async function buildCancel(program: TradesureProgram, trade: Trade) {
+  const { tokenProgram, vault } = await tradeAccounts(program, trade);
+  return [
+    await program.methods.cancelTrade().accountsStrict({ seller: trade.seller, trade: trade.address, mint: trade.mint, vault, tokenProgram }).instruction(),
+  ];
+}
+
+export async function buildSubmitDelivery(program: TradesureProgram, trade: Trade, index: number, hash: Uint8Array, uri: string) {
+  return [
+    await program.methods
+      .submitDelivery(index, Array.from(hash), uri)
+      .accountsStrict({ seller: trade.seller, trade: trade.address })
+      .instruction(),
+  ];
+}
+
+export async function buildApprove(program: TradesureProgram, trade: Trade, index: number) {
+  const { tokenProgram, vault, sellerStats } = await tradeAccounts(program, trade);
+  const seller = ataIx(trade.buyer, trade.seller, trade.mint, tokenProgram);
+  const ix = await program.methods
+    .approveMilestone(index)
+    .accountsStrict({ buyer: trade.buyer, trade: trade.address, sellerStats, mint: trade.mint, vault, sellerToken: seller.ata, tokenProgram })
+    .instruction();
+  return [seller.ix, ix];
+}
+
+export async function buildClaim(program: TradesureProgram, trade: Trade, index: number) {
+  const { tokenProgram, vault, sellerStats } = await tradeAccounts(program, trade);
+  const seller = ataIx(trade.seller, trade.seller, trade.mint, tokenProgram);
+  const ix = await program.methods
+    .claimAfterTimeout(index)
+    .accountsStrict({ seller: trade.seller, trade: trade.address, sellerStats, mint: trade.mint, vault, sellerToken: seller.ata, tokenProgram })
+    .instruction();
+  return [seller.ix, ix];
+}
+
+export async function buildRefund(program: TradesureProgram, trade: Trade, index: number) {
+  const { tokenProgram, vault, sellerStats } = await tradeAccounts(program, trade);
+  const buyer = ataIx(trade.buyer, trade.buyer, trade.mint, tokenProgram);
+  const ix = await program.methods
+    .refundAfterDeadline(index)
+    .accountsStrict({ buyer: trade.buyer, trade: trade.address, sellerStats, mint: trade.mint, vault, buyerToken: buyer.ata, tokenProgram })
+    .instruction();
+  return [buyer.ix, ix];
+}
+
+export async function buildDispute(program: TradesureProgram, trade: Trade, index: number) {
+  return [
+    await program.methods
+      .raiseDispute(index)
+      .accountsStrict({ buyer: trade.buyer, trade: trade.address, sellerStats: statsPda(trade.seller) })
+      .instruction(),
+  ];
+}
+
+export async function buildResolve(program: TradesureProgram, trade: Trade, index: number, sellerBps: number) {
+  const { tokenProgram, vault, sellerStats } = await tradeAccounts(program, trade);
+  const seller = ataIx(trade.arbitrator, trade.seller, trade.mint, tokenProgram);
+  const buyer = ataIx(trade.arbitrator, trade.buyer, trade.mint, tokenProgram);
+  const ix = await program.methods
+    .resolveDispute(index, sellerBps)
+    .accountsStrict({
+      arbitrator: trade.arbitrator,
+      trade: trade.address,
+      sellerStats,
+      mint: trade.mint,
+      vault,
+      sellerToken: seller.ata,
+      buyerToken: buyer.ata,
+      tokenProgram,
+    })
+    .instruction();
+  return [seller.ix, buyer.ix, ix];
+}
+
+export async function buildRequestCancel(program: TradesureProgram, trade: Trade, party: PublicKey) {
+  return [await program.methods.requestCancel().accountsStrict({ party, trade: trade.address }).instruction()];
+}
+
+export async function buildAcceptCancel(program: TradesureProgram, trade: Trade, party: PublicKey) {
+  const { tokenProgram, vault, sellerStats } = await tradeAccounts(program, trade);
+  const buyer = ataIx(party, trade.buyer, trade.mint, tokenProgram);
+  const ix = await program.methods
+    .acceptCancel()
+    .accountsStrict({ party, trade: trade.address, sellerStats, mint: trade.mint, vault, buyerToken: buyer.ata, tokenProgram })
+    .instruction();
+  return [buyer.ix, ix];
+}
+
+export async function buildCloseTrade(program: TradesureProgram, trade: Trade) {
+  const { tokenProgram, vault } = await tradeAccounts(program, trade);
+  return [
+    await program.methods.closeTrade().accountsStrict({ seller: trade.seller, trade: trade.address, mint: trade.mint, vault, tokenProgram }).instruction(),
+  ];
+}
+
+/** USDC balance (base units) of a wallet's associated token account; 0n if it doesn't exist. */
+export async function usdcBalance(connection: Connection, owner: PublicKey, mint: PublicKey): Promise<bigint> {
+  const tokenProgram = await tokenProgramFor(connection, mint);
+  const ata = getAssociatedTokenAddressSync(mint, owner, true, tokenProgram);
+  try {
+    const bal = await connection.getTokenAccountBalance(ata, "confirmed");
+    return BigInt(bal.value.amount);
+  } catch {
+    return 0n;
+  }
+}

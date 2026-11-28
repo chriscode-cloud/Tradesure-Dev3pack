@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f2e9;
+  --color-paper-2: #efe9dc;
+  --color-card: #fffdf8;
+  --color-line: #e3dccb;
+  --color-ink: #14231c;
+  --color-muted: #69705f;
+  --color-forest: #0f3d2e;
+  --color-forest-600: #175a43;
+  --color-forest-100: #dbe9e1;
+  --color-marigold: #e2a036;
+  --color-marigold-100: #fbecd0;
+  --color-clay: #b3502a;
+  --color-clay-100: #f6dfd4;
+  --color-sky: #2d6a8f;
+  --color-sky-100: #dbeaf3;
+  --color-lime: #5c9716;
+  --color-lime-600: #4a7a10;
+  --color-lime-100: #e7f1d4;
+  --color-sand: #d9c8a1;
+
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --shadow-card: 0 1px 2px rgba(20, 35, 28, 0.04), 0 18px 40px -32px rgba(15, 61, 46, 0.45);
+  --shadow-lift: 0 24px 60px -32px rgba(15, 61, 46, 0.55);
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(226, 160, 54, 0.08), transparent 22rem),
+    radial-gradient(circle at 92% 12%, rgba(92, 151, 22, 0.07), transparent 20rem),
+    var(--color-paper);
+}
+
+::selection {
+  background: var(--color-marigold-100);
+  color: var(--color-ink);
+}
+
+:where(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--color-forest-600);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Receipt edge used on trade summaries */
+.receipt {
+  position: relative;
+  background: var(--color-card);
+}
+.receipt::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 8px;
+  background: radial-gradient(circle at 6px 0, transparent 6px, var(--color-card) 6.5px) repeat-x;
+  background-size: 12px 8px;
+  transform: rotate(180deg);
+}
+
+.dotted-rule {
+  border-top: 1.5px dashed var(--color-line);
+}
+
+/* Wallet adapter button, restyled to match */
+.wallet-adapter-button.wallet-adapter-button-trigger,
+.wallet-adapter-button {
+  background: var(--color-forest);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 0.875rem;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(15, 61, 46, 0.2);
+  transition: background 150ms ease, transform 150ms ease;
+}
+.wallet-adapter-button:not([disabled]):hover {
+  background: var(--color-forest-600);
+  transform: translateY(-1px);
+}
+.wallet-adapter-button-start-icon {
+  margin-right: 0.5rem;
+}
+.wallet-adapter-modal-wrapper {
+  font-family: var(--font-sans);
+}
+
+input[type="range"] {
+  accent-color: var(--color-forest);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

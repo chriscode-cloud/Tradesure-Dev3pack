@@ -1,0 +1,23 @@
+[package]
+name = "tradesure"
+version = "0.1.0"
+description = "TradeSure USDC milestone escrow"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "tradesure"
+
+[features]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+cpi = ["no-entrypoint"]
+default = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+
+[dependencies]
+# 0.29 is pinned because it matches the hand-written IDL's account/event/error
+# format and provides `anchor_spl::token_interface` for SPL Token + Token-2022.
+anchor-lang = { version = "=0.29.0", features = ["init-if-needed"] }
+anchor-spl = "=0.29.0"
