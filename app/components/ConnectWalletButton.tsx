@@ -37,6 +37,7 @@ function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
   }, [open]);
 
   const address = publicKey?.toBase58() ?? "";
+  const inDarkSidebar = placement === "top";
 
   return (
     <div ref={root} className="relative w-full">
@@ -45,22 +46,23 @@ function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-2.5 py-2 text-left transition hover:border-forest/40 focus-visible:ring-2 focus-visible:ring-forest/30"
+        className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition focus-visible:ring-2 ${inDarkSidebar ? "border-white/10 bg-white/[0.06] hover:border-white/20 hover:bg-white/[0.1] focus-visible:ring-[#a8d779]/50" : "border-line bg-white shadow-sm hover:border-forest/30 hover:bg-forest-100/50 focus-visible:ring-forest/30"}`}
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest-100 text-forest">
+        <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${inDarkSidebar ? "bg-[#c3e8a0]/15 text-[#c3e8a0]" : "bg-forest-100 text-forest"}`}>
           <Wallet className="h-4 w-4" />
+          <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 ${inDarkSidebar ? "border-[#102f26]" : "border-white"} bg-[#76ad47]`} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted">Connected</span>
-          <span className="block truncate font-mono text-xs text-ink">{shortAddr(address, 5)}</span>
+          <span className={`block text-[10px] font-semibold uppercase tracking-wide ${inDarkSidebar ? "text-white/45" : "text-muted"}`}>Connected</span>
+          <span className={`block truncate font-mono text-xs ${inDarkSidebar ? "text-white" : "text-ink"}`}>{shortAddr(address, 5)}</span>
         </span>
-        <ChevronRight className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
+        <ChevronRight className={`h-4 w-4 shrink-0 ${inDarkSidebar ? "text-white/45" : "text-muted"} transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
       </button>
 
       {open && (
         <div
           role="menu"
-          className={`absolute right-0 z-50 w-[15rem] overflow-hidden rounded-2xl border border-line bg-card p-1.5 shadow-lift ${
+          className={`absolute right-0 z-50 w-[15rem] overflow-hidden rounded-2xl border border-line bg-card p-1.5 shadow-[0_24px_60px_-22px_rgba(12,39,30,0.55)] ${
             placement === "top" ? "bottom-full mb-2" : "top-full mt-2"
           }`}
         >
@@ -115,13 +117,13 @@ function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
 
 /** A verified backend session opens the account menu; everything else opens sign-in. */
 export function ConnectWalletButton({ placement = "bottom" }: { placement?: "top" | "bottom" }) {
-  const { connected } = useWallet();
+  const { publicKey } = useWallet();
   const { open, authenticated } = useConnectWallet();
 
   if (authenticated) return <AccountMenu placement={placement} />;
   return (
     <button type="button" className="wallet-adapter-button" onClick={open}>
-      {connected ? "SIGN IN" : "CONNECT WALLET"}
+      {publicKey ? "SIGN IN" : "CONNECT WALLET"}
     </button>
   );
 }

@@ -40,6 +40,22 @@ export default function NewTradePage() {
   const flagged = useMemo(() => new Set((agent?.draft.flags ?? []).filter((f) => f.severity !== "info").map((f) => flagKey(f.field))), [agent]);
   const openFlags = (agent?.draft.flags ?? []).filter((f) => f.severity !== "info").length;
 
+  // Trade drafting and creation are wallet features. Keep the entire surface
+  // behind the verified wallet session instead of exposing a partial form.
+  if (!authenticated) {
+    return (
+      <PageShell narrow>
+        <Card className="overflow-hidden border-forest/15 bg-gradient-to-br from-card via-card to-forest-100/45 text-center sm:p-8">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-forest text-paper"><CheckCircle className="h-6 w-6" /></span>
+          <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-forest">Wallet required</p>
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">Create a trade</h1>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">Connect and verify your Solana wallet to draft terms, create escrow agreements, and manage your trades.</p>
+          <Button className="mt-5" onClick={open}>Connect wallet to continue</Button>
+        </Card>
+      </PageShell>
+    );
+  }
+
   function onDraft(r: AgentResponse) {
     setAgent(r);
     setForm((f) => draftToForm(r.draft, f));

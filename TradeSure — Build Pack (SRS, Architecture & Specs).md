@@ -69,18 +69,16 @@ Priority: **M** = must have for the demo, **S** = should have, **C** = could hav
 | FR-05 | Funds move into a program-owned vault; no person can withdraw except by program rules | M |
 | FR-06 | Seller submits delivery for a milestone with an evidence link and its SHA-256 hash | M |
 | FR-07 | Buyer approves a delivered milestone; program releases that milestone's USDC to the seller | M |
-| FR-08 | After the review window passes with no approval or dispute, seller can claim the milestone | M |
+| FR-08 | After the review window passes with no approval, seller can claim the milestone | M |
 | FR-09 | If the delivery deadline passes with no delivery, buyer can reclaim that milestone | M |
 | FR-10 | Seller can cancel a trade before it is funded; both can mutually cancel funded, undelivered milestones (refund to buyer) | S |
-| FR-11 | Buyer can raise a dispute on a delivered milestone during the review window; funds freeze | M |
-| FR-12 | Arbitrator resolves a dispute by splitting the milestone between seller and buyer (0–100%) | M |
-| FR-13 | Trade page shows a status timeline and Solana Explorer links for every transaction | M |
-| FR-14 | AI assistant turns pasted chat text, a typed sentence, or an invoice image into a draft trade | M (text), S (image) |
-| FR-15 | AI flags inconsistencies: mismatched dates, amounts vs quantities, missing deadlines | M |
-| FR-16 | User reviews and edits every AI-drafted field before signing; AI never signs | M |
-| FR-17 | Seller profile shows completed trades, total volume, disputes, on-time rate, read from chain | S |
-| FR-18 | AI drafts reminder messages when deadlines approach | C |
-| FR-19 | Trade account is closed and rent returned to the seller once all milestones settle | C |
+| FR-11 | Trade page shows a status timeline and Solana Explorer links for every transaction | M |
+| FR-12 | AI assistant turns pasted chat text, a typed sentence, or an invoice image into a draft trade | M (text), S (image) |
+| FR-13 | AI flags inconsistencies: mismatched dates, amounts vs quantities, missing deadlines | M |
+| FR-14 | User reviews and edits every AI-drafted field before signing; AI never signs | M |
+| FR-15 | Seller profile shows completed trades, total volume, delivered percentage, read from chain | S |
+| FR-16 | AI drafts reminder messages when deadlines approach | C |
+| FR-17 | Trade account is closed and rent returned to the seller once all milestones settle | C |
 
 ### 2.3 Non-functional requirements
 

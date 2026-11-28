@@ -147,18 +147,20 @@ export function TradingWorkspace() {
   const ActionIcon = action ? ACTION_ICONS[action.icon] : Plus;
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] px-4 pb-28 pt-6 sm:px-6 sm:pt-8 lg:pb-16 lg:px-8">
+    <main className="mx-auto w-full max-w-[1240px] px-4 pb-28 pt-6 sm:px-6 sm:pt-9 lg:pb-16 lg:px-9">
       {/* Next action: one clear starting point instead of a generic welcome banner. */}
-      <section className="rounded-2xl border border-forest/15 bg-card p-6 shadow-card sm:p-7">
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#123c2f] p-6 text-white shadow-[0_24px_64px_-36px_rgba(10,54,39,0.75)] sm:p-9">
+        <div className="pointer-events-none absolute -right-16 -top-32 -z-10 h-80 w-80 rounded-full bg-[#b9df8b]/15 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-[-9rem] right-[28%] -z-10 h-64 w-64 rounded-full bg-[#43a57a]/20 blur-3xl" />
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-forest">
-              Next action <span className="ml-2 font-sans font-normal normal-case tracking-normal text-muted">· {shortAddr(address, 4)}</span>
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.17em] text-[#d0ecb4]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#a8d779] shadow-[0_0_12px_#a8d779]" /> Your workspace <span className="font-sans font-normal normal-case tracking-normal text-white/55">· {shortAddr(address, 4)}</span>
             </p>
-            <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               {action ? action.title : "Good to see you."}
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
+            <p className="mt-3 text-sm leading-relaxed text-white/65 sm:text-base">
               {action ? action.description : "Your trades and their next steps will appear here."}
             </p>
           </div>
@@ -171,15 +173,15 @@ export function TradingWorkspace() {
           )}
         </div>
         {action && (
-          <div className="mt-5 flex items-center gap-2 border-t border-line pt-4 text-xs text-muted">
-            <ActionIcon className="h-4 w-4 text-forest" />
+          <div className="mt-6 flex items-center gap-2 border-t border-white/15 pt-4 text-xs text-white/55">
+            <ActionIcon className="h-4 w-4 text-[#c3e8a0]" />
             <span>TradeSure keeps the rules; you stay in control of every signature.</span>
           </div>
         )}
       </section>
 
       {/* Metrics first, then the list. One glance tells you where things stand. */}
-      <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Trade summary">
+      <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:border-white/80 [&>div]:bg-white/85 [&>div]:shadow-[0_8px_30px_-25px_rgba(23,49,37,0.45)]" aria-label="Trade summary">
         <Stat label="In escrow" value={formatUsdc(escrowAmount)} sub={inEscrow ? `${inEscrow} active ${inEscrow === 1 ? "deal" : "deals"}` : "Nothing locked right now"} />
         <Stat label="Needs review" value={needsReview} sub={needsReview ? "Parts waiting on a decision" : "You're all caught up"} />
         <Stat label="Completed" value={completed} sub="Deals fully delivered" progress={totalMilestones ? (settled / totalMilestones) * 100 : 0} />
@@ -196,7 +198,7 @@ export function TradingWorkspace() {
           <Link
             key={href}
             href={href}
-            className="group flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-card transition hover:border-forest/30"
+            className="group flex items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 py-4 shadow-[0_8px_30px_-25px_rgba(23,49,37,0.45)] transition duration-200 hover:-translate-y-0.5 hover:border-forest/25 hover:bg-white"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-100 text-forest">
               <Icon className="h-[18px] w-[18px]" />

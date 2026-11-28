@@ -27,7 +27,10 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!wallet.publicKey) return setData(null);
+    if (!authenticated || !wallet.publicKey) {
+      setData(null);
+      return;
+    }
     let alive = true;
     setData(null);
     setError(null);
@@ -37,7 +40,7 @@ export default function Dashboard() {
     return () => {
       alive = false;
     };
-  }, [program, wallet.publicKey]);
+  }, [program, wallet.publicKey, authenticated]);
 
   if (!authenticated) {
     return (

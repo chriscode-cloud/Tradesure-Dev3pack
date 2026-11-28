@@ -1019,7 +1019,7 @@ pub struct CreateTrade<'info> {
     /// CHECK: only the pubkey is stored; no data is read from this account.
     pub buyer: UncheckedAccount<'info>,
     #[account(constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized)]
-    pub mint: InterfaceAccount<'info, Mint>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
     #[account(
         init,
         payer = seller,
@@ -1027,7 +1027,7 @@ pub struct CreateTrade<'info> {
         seeds = [b"trade", seller.key().as_ref(), &trade_id.to_le_bytes()],
         bump
     )]
-    pub trade: Account<'info, Trade>,
+    pub trade: Box<Account<'info, Trade>>,
     #[account(
         init,
         payer = seller,
@@ -1035,7 +1035,7 @@ pub struct CreateTrade<'info> {
         associated_token::authority = trade,
         associated_token::token_program = token_program
     )]
-    pub vault: InterfaceAccount<'info, TokenAccount>,
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(
         init_if_needed,
         payer = seller,
@@ -1043,7 +1043,7 @@ pub struct CreateTrade<'info> {
         seeds = [b"stats", seller.key().as_ref()],
         bump
     )]
-    pub seller_stats: Account<'info, SellerStats>,
+    pub seller_stats: Box<Account<'info, SellerStats>>,
     pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,

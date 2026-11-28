@@ -1,7 +1,7 @@
 "use client";
 
 import { Buffer } from "buffer";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { createSolanaClient } from "@metamask/connect-solana";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
 import {
@@ -22,18 +22,12 @@ if (typeof window !== "undefined" && !(window as unknown as { Buffer?: unknown }
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const [walletsReady, setWalletsReady] = useState(false);
-
   // MetaMask registers itself through Wallet Standard. It must be registered
-  // before WalletProvider mounts so it appears in the wallet picker.
+  // through Wallet Standard. Do this in the background so wallet discovery
+  // never blocks the whole app from rendering (the old gate waited on an
+  // extension/network-dependent promise before showing any page).
   useEffect(() => {
-    let alive = true;
-    createSolanaClient({ dapp: { name: "TradeSure", url: window.location.origin } })
-      .catch(() => undefined)
-      .finally(() => alive && setWalletsReady(true));
-    return () => {
-      alive = false;
-    };
+    void createSolanaClient({ dapp: { name: "TradeSure", url: window.location.origin } }).catch(() => undefined);
   }, []);
 
   // Popular Solana wallets. Backpack, MetaMask and other Wallet Standard
@@ -49,10 +43,6 @@ export function Providers({ children }: { children: ReactNode }) {
     ],
     [],
   );
-
-  if (!walletsReady) {
-    return <div className="flex min-h-screen items-center justify-center bg-paper text-sm text-muted">Loading wallets…</div>;
-  }
 
   return (
     <ConnectionProvider endpoint={RPC_URL} config={{ commitment: "confirmed" }}>

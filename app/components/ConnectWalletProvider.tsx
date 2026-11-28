@@ -141,6 +141,19 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
     setOpen(true);
   }, [walletAddress, sessionAddress]);
 
+  // Disconnecting (from our menu or the wallet app) returns the dialog to the
+  // connection step. It must never leave the user staring at a sign-in prompt
+  // for a wallet that is no longer connected.
+  useEffect(() => {
+    if (!open || connected) return;
+    attempted.current = null;
+    setStep("intro");
+    setSelected(null);
+    setPending(null);
+    setSigning(false);
+    setError(null);
+  }, [connected, open]);
+
   const closeModal = useCallback(() => {
     setOpen(false);
     setPending(null);
@@ -285,10 +298,12 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
                     Web3 wallet authentication
                   </p>
                   <h2 id="connect-wallet-title" className="mt-1 text-2xl font-medium leading-9">
-                    Sign in with Solana
+                    {walletAddress ? "Sign in with Solana" : "Connect a wallet"}
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-white/60">
-                    Verify that you own your wallet with a message signature. TradeSure never asks for your seed phrase.
+                    {walletAddress
+                      ? "Verify that you own your wallet with a message signature. TradeSure never asks for your seed phrase."
+                      : "Choose a wallet, then approve one message to verify ownership. TradeSure never asks for your seed phrase."}
                   </p>
                   <button
                     type="button"

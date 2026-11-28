@@ -57,14 +57,15 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => (href === "/" ? path === "/" : path?.startsWith(href.split("/")[1] === "profile" ? "/profile" : href));
 
   return (
-    <div className="min-h-dvh lg:pl-60">
+    <div className="min-h-dvh bg-[radial-gradient(ellipse_at_78%_0%,rgba(219,233,225,0.58),transparent_38%),#f7f8f5] lg:pl-[17rem]">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-card px-4 py-5 lg:flex">
-        <div className="px-2">
-          <BrandLink />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[17rem] flex-col bg-[#102f26] px-5 py-6 text-white shadow-[12px_0_40px_-28px_rgba(12,39,30,0.7)] lg:flex">
+        <div className="px-1 text-white [&_span]:text-white">
+          <BrandLink className="text-white" />
         </div>
 
-        <nav className="mt-8 space-y-1" aria-label="Main navigation">
+        <p className="mb-2 mt-10 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Workspace</p>
+        <nav className="space-y-1.5" aria-label="Main navigation">
           {links.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (
@@ -72,47 +73,47 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                 key={label}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${
-                  active ? "bg-forest-100 text-forest" : "text-muted hover:bg-paper-2 hover:text-ink"
+                className={`flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${
+                  active ? "bg-white/12 text-white shadow-inner shadow-white/5" : "text-white/65 hover:bg-white/[0.07] hover:text-white"
                 }`}
               >
                 <Icon className="h-[18px] w-[18px]" />
                 {label}
-                {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-forest" aria-hidden />}
+                {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#c3e8a0]" aria-hidden />}
               </Link>
             );
           })}
         </nav>
 
         <div className="mt-auto space-y-3">
-          <div className="rounded-2xl border border-line bg-paper/60 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-forest">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#c3e8a0]">
               <Shield className="h-4 w-4" />
               Network
             </div>
-            <p className="mt-1 text-xs capitalize text-muted">{CLUSTER} · escrow by program</p>
+            <p className="mt-1 text-xs capitalize text-white/55">{CLUSTER} · escrow by program</p>
           </div>
-          <div className="rounded-2xl border border-line bg-paper/60 p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Connected wallet</p>
-            <p className="mt-1 font-mono text-xs text-ink">{shortAddr(address, 6)}</p>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3.5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Connected wallet</p>
+            <p className="mt-1 font-mono text-xs text-white">{shortAddr(address, 6)}</p>
             <div className="mt-2.5">
               <ConnectWalletButton placement="top" />
             </div>
           </div>
-          <div className="flex gap-3 px-2 text-[11px] font-medium text-muted">
-            <Link href="/terms" className="hover:text-forest hover:underline">Terms</Link>
-            <Link href="/privacy" className="hover:text-forest hover:underline">Privacy</Link>
+          <div className="flex gap-3 px-2 text-[11px] font-medium text-white/40">
+            <Link href="/terms" className="hover:text-white hover:underline">Terms</Link>
+            <Link href="/privacy" className="hover:text-white hover:underline">Privacy</Link>
           </div>
         </div>
       </aside>
 
       {/* Slim topbar */}
-      <div className="sticky top-0 z-20 border-b border-line/80 bg-paper/90 backdrop-blur-xl">
+      <div className="sticky top-0 z-20 border-b border-[#e6e9e4] bg-white/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1240px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <span className="hidden font-medium text-muted sm:inline">TradeSure</span>
             <ChevronRight className="hidden h-3.5 w-3.5 text-muted/60 sm:inline" />
-            <span className="truncate font-semibold">{labelFor(path)}</span>
+            <span className="truncate font-display text-base font-semibold">{labelFor(path)}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted sm:inline-flex">

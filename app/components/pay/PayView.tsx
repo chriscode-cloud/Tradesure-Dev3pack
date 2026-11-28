@@ -135,9 +135,13 @@ export function PayView({ address }: { address: string }) {
         ) : !authenticated ? (
           <>
             <Button size="lg" className="w-full gap-2" onClick={open}>
-              <Wallet className="h-4 w-4" /> Sign in with Solana to pay
+              <Wallet className="h-4 w-4" /> {wallet.publicKey ? "Sign in with Solana to pay" : "Connect wallet to pay"}
             </Button>
-            <p className="text-center text-xs text-muted">You&rsquo;ll review the terms on the next step before signing.</p>
+            <p className="text-center text-xs text-muted">
+              {wallet.publicKey
+                ? "You’ll review the terms on the next step before signing."
+                : "Connect your wallet, then approve one message to verify it."}
+            </p>
           </>
         ) : role !== "buyer" ? (
           <Notice tone="warn" title="This request is for a different wallet">

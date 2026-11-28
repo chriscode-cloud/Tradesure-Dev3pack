@@ -1,15 +1,14 @@
 # TradeSure Anchor program
 
-One program, two accounts (`Trade`, `SellerStats`), one vault per trade (the
-associated token account of the Trade PDA), and 11 instructions. All token
-accounts are `InterfaceAccount`s, so both SPL Token and Token-2022 mints work.
-There is no arbitrator and no dispute flow: delivered parts are either approved
-by the buyer or released automatically when the review window ends.
+One program, three accounts (`Trade`, `SellerStats`, `UserProfile`), one vault
+per trade (the associated token account of the Trade PDA), and 12 instructions.
+All token accounts are `InterfaceAccount`s, so both SPL Token and Token-2022
+mints work. Delivered parts are either approved by the buyer or released
+automatically when the review window ends.
 
-> **Deployment required:** the on-chain program still running on devnet is the
-> old version with arbitrator accounts and `resolve_dispute`. The backend team
-> must rebuild and redeploy this program, then publish the matching IDL before
-> the app can use the new instruction set.
+> **Deployment required:** the devnet program must be updated to the current
+> instruction set below, then the matching IDL published, before the app can
+> use profile saves and the other new instructions.
 
 ## Toolchain
 
@@ -49,8 +48,8 @@ uses (explicit discriminators and `writable`/`signer` flags). Its `address` and
 `app/.env`'s `NEXT_PUBLIC_PROGRAM_ID` are both set to the program ID above, so
 the placeholder banner is gone. Do **not** overwrite it with
 `target/idl/tradesure.json` unless you also migrate the client to Anchor's
-generated IDL shape. The IDL mirrors the arbitrator-free Rust program:
-11 instructions, 8 events and errors 6000–6018.
+generated IDL shape. The IDL mirrors the current Rust program:
+12 instructions, 9 events and errors 6000–6021.
 
 ## IDL compatibility notes (where the spec and `app/idl/tradesure.json` differ)
 
@@ -63,7 +62,8 @@ against it:
   error. The written spec instead describes a single `mutual_cancel`. Both are
   implemented: the two IDL instructions are the ones the app calls, and
   `mutual_cancel` is an additional atomic two-signer variant for spec parity.
-  Both the program and the app IDL now expose 11 instructions.
+  Both the program and the app IDL now expose 12 instructions, including
+  `upsert_profile`.
 - **IDL-only fields**: `Trade.cancel_requested_by`, `Milestone.label` and
   `MilestoneInput.label` (`[u8; 32]`, zero-padded UTF-8 from the client's
   `labelToBytes`) are stored even though the spec's struct listing omits them.
@@ -79,9 +79,10 @@ against it:
   (`delivered_at <= deadline`, always true by the delivery rule).
 - **`evidence_uri`** is never stored on-chain; it is emitted only in
   `DeliverySubmitted`, as the spec requires and the IDL's event shape expects.
-- **No arbitrator/dispute state**: `Trade` has no `arbitrator` field,
-  `Milestone` has no `seller_bps`, `SellerStats` has no `disputes` counter, and
-  `raise_dispute` / `resolve_dispute` are not part of the program or IDL.
+- **No third-party release state**: `Trade` has no third-party field,
+  `Milestone` has no split-basis-points field, `SellerStats` has no counter for
+  third-party releases, and no third-party release instructions are part of the
+  program or IDL.
 
 Everything else (instruction names/argument order, account names/order/mutability,
 account struct field order, event field order, error names/order/codes and

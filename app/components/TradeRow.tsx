@@ -14,7 +14,7 @@ export function TradeRow({ trade, sub }: { trade: Trade; sub?: string }) {
   return (
     <Link
       href={`/trade/${trade.address.toBase58()}`}
-      className="group flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-card transition hover:border-forest/30 sm:gap-4"
+      className="group flex items-center gap-3 rounded-2xl border border-white/80 bg-white/85 px-4 py-4 shadow-[0_8px_30px_-25px_rgba(23,49,37,0.45)] transition duration-200 hover:-translate-y-0.5 hover:border-forest/25 hover:bg-white sm:gap-4"
     >
       <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-100 text-sm font-semibold text-forest sm:flex" aria-hidden>
         {trade.title.charAt(0).toUpperCase()}
