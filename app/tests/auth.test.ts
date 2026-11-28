@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as signEd25519 } from "node:crypto";
 import test from "node:test";
 import { PublicKey } from "@solana/web3.js";
+import { rateLimit } from "../lib/auth/rateLimit";
 import {
   consumeChallenge,
   createSessionToken,
@@ -58,4 +59,14 @@ test("session cookies are HTTP-only and same-site", () => {
   assert.equal(options.sameSite, "lax");
   assert.equal(options.path, "/");
   assert.ok(options.maxAge > 0);
+});
+
+test("challenge requests are rate limited per client and recover after the window", () => {
+  const key = `test:${Date.now()}`;
+  const now = 1_000_000;
+  for (let i = 0; i < 3; i++) assert.equal(rateLimit(key, 3, 60_000, now + i).allowed, true);
+  const blocked = rateLimit(key, 3, 60_000, now + 3);
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.retryAfter > 0);
+  assert.equal(rateLimit(key, 3, 60_000, now + 61_000).allowed, true);
 });
