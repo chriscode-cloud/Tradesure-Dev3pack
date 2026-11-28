@@ -5,7 +5,7 @@ import { useAnchorWallet, useConnection, useWallet } from "@solana/wallet-adapte
 import type { PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { useToast } from "@/components/Toast";
 import { explainError, sendIxs } from "./actions";
-import { fetchStats, fetchTrade, getProgram, parsePubkey } from "./program";
+import { fetchStats, fetchTrade, fetchTradesBy, getProgram, parsePubkey, statsPda } from "./program";
 import { deliveriesFrom, fetchTimeline } from "./timeline";
 import type { SellerStats, TimelineEvent, Trade } from "./types";
 
@@ -108,6 +108,80 @@ export function useSellerStats(wallet: PublicKey | null) {
     };
   }, [program, wallet]);
   return { stats, loading };
+}
+
+/**
+ * Reads a wallet's TradeSure profile from the program itself:
+ * SellerStats at ["stats", seller] plus every Trade where it is the seller.
+ * A missing stats account is a valid empty profile, not a read failure.
+ */
+export function useProfile(wallet: string) {
+  const { connection } = useConnection();
+  const program = useProgram();
+  const pda = useMemo(() => parsePubkey(wallet), [wallet]);
+  const [stats, setStats] = useState<SellerStats | null>(null);
+  const [trades, setTrades] = useState<Trade[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
+  const programRef = useRef(program);
+  const request = useRef(0);
+  programRef.current = program;
+
+  const refresh = useCallback(async () => {
+    const id = ++request.current;
+    if (!pda) {
+      setError("That isn't a valid wallet address.");
+      setLoading(false);
+      return;
+    }
+    setRefreshing(true);
+    try {
+      const [statsResult, tradesResult] = await Promise.allSettled([
+        fetchStats(programRef.current, pda),
+        fetchTradesBy(programRef.current, "seller", pda),
+      ]);
+      if (id !== request.current) return;
+      setStats(statsResult.status === "fulfilled" ? statsResult.value : null);
+      setTrades(tradesResult.status === "fulfilled" ? tradesResult.value : []);
+      const failures = [statsResult, tradesResult]
+        .filter((r): r is PromiseRejectedResult => r.status === "rejected")
+        .map((r) => explainError(r.reason));
+      setError(failures.length ? failures.join(" ") : null);
+      setFetchedAt(Date.now());
+    } finally {
+      if (id === request.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, [pda]);
+
+  useEffect(() => {
+    setStats(null);
+    setTrades([]);
+    setError(null);
+    setFetchedAt(null);
+    setLoading(true);
+    void refresh();
+    return () => {
+      // Ignore responses for a wallet the user has navigated away from.
+      request.current += 1;
+    };
+  }, [refresh]);
+
+  // New trades and milestone updates change the stats account, so one
+  // subscription keeps both the metrics and the trade lists current.
+  useEffect(() => {
+    if (!pda) return;
+    const id = connection.onAccountChange(statsPda(pda), () => void refresh(), { commitment: "confirmed" });
+    return () => {
+      connection.removeAccountChangeListener(id);
+    };
+  }, [connection, pda, refresh]);
+
+  return { stats, trades, loading, refreshing, error, fetchedAt, refresh };
 }
 
 /** Wraps "build instructions → sign in wallet → confirm → toast" with a pending flag. */
