@@ -130,7 +130,9 @@ export function issueChallenge(address: string, origin: string) {
   }
 
   const url = new URL(origin);
-  const nonce = randomBytes(24).toString("base64url");
+  // SIWS (Phantom's ABNF) requires an 8+ character alphanumeric nonce.
+  // base64url can contain "-" or "_", which makes Phantom reject the message.
+  const nonce = randomBytes(24).toString("hex");
   const issuedAt = new Date(now).toISOString();
   const expiresAt = new Date(now + CHALLENGE_TTL_MS).toISOString();
   const message = [

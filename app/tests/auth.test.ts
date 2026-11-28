@@ -30,6 +30,19 @@ test("a server-issued challenge is single-use and rejects edits", () => {
   assert.equal(consumeChallenge(message), null);
 });
 
+test("challenge nonces are alphanumeric so Phantom can display the SIWS prompt", () => {
+  for (let i = 0; i < 20; i++) {
+    const { message } = issueChallenge(address, "https://app.tradesure.test");
+    const nonce = /^Nonce: (.+)$/m.exec(message)?.[1];
+    assert.ok(nonce);
+    assert.match(nonce, /^[A-Za-z0-9]{8,}$/);
+    const signature = Array.from(signEd25519(null, Buffer.from(message, "utf8"), privateKey));
+    assert.equal(verifySignature(address, message, signature), true);
+    assert.equal(consumeChallenge(message)?.address, address);
+    assert.equal(consumeChallenge(message), null);
+  }
+});
+
 test("signatures are verified against the exact message and address", () => {
   const { message } = issueChallenge(address, "https://app.tradesure.test");
   const signature = Array.from(signEd25519(null, Buffer.from(message, "utf8"), privateKey));
