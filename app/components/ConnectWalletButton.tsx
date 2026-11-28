@@ -62,7 +62,7 @@ function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
       {open && (
         <div
           role="menu"
-          className={`absolute right-0 z-50 w-[15rem] overflow-hidden rounded-2xl border border-line bg-card p-1.5 text-ink shadow-[0_24px_60px_-22px_rgba(12,39,30,0.55)] ${
+          className={`absolute right-0 z-50 max-h-[calc(100dvh-6rem)] w-[min(15rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-card p-1.5 text-ink shadow-[0_24px_60px_-22px_rgba(12,39,30,0.55)] ${
             placement === "top" ? "bottom-full mb-2" : "top-full mt-2"
           }`}
         >

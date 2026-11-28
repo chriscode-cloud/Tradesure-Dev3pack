@@ -23,6 +23,7 @@ export default function Dashboard() {
   const program = useProgram();
   const [tab, setTab] = useState<Tab>("selling");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [query, setQuery] = useState("");
   const [data, setData] = useState<{ selling: Trade[]; buying: Trade[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +56,12 @@ export default function Dashboard() {
   }
 
   const scoped = data?.[tab] ?? [];
-  const list = scoped.filter((t) => filter === "All" || t.status === filter);
+  const search = query.trim().toLowerCase();
+  const list = scoped.filter(
+    (t) =>
+      (filter === "All" || t.status === filter) &&
+      (!search || t.title.toLowerCase().includes(search) || t.address.toBase58().toLowerCase().includes(search)),
+  );
   const inEscrow = scoped.reduce((sum, t) => (t.status === "Funded" ? sum + t.totalAmount : sum), 0n);
   const attention = scoped.filter((t) => t.milestones.some((m) => m.status === "Delivered")).length;
   const completed = scoped.filter((t) => t.status === "Completed").length;
@@ -90,18 +96,30 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
-        <div className="no-scrollbar flex max-w-full gap-1 overflow-x-auto" aria-label="Status filter">
-          {FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              aria-pressed={filter === f}
-              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${filter === f ? "bg-forest-100 text-forest" : "text-muted hover:bg-paper-2 hover:text-ink"}`}
-            >
-              {FILTER_TEXT[f]}
-            </button>
-          ))}
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <label className="relative min-w-[10rem] flex-1 sm:flex-none">
+            <span className="sr-only">Search trades</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search title or address"
+              className="h-9 w-full rounded-full border border-line bg-card px-3.5 text-sm text-ink shadow-sm outline-none transition placeholder:text-muted/70 focus:border-forest focus:ring-2 focus:ring-forest/15 sm:w-52"
+            />
+          </label>
+          <div className="no-scrollbar flex max-w-full gap-1 overflow-x-auto" aria-label="Status filter">
+            {FILTERS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                aria-pressed={filter === f}
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${filter === f ? "bg-forest-100 text-forest" : "text-muted hover:bg-paper-2 hover:text-ink"}`}
+              >
+                {FILTER_TEXT[f]}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -115,11 +133,13 @@ export default function Dashboard() {
       ) : list.length === 0 ? (
         <EmptyState
           icon={<List />}
-          title={filter === "All" ? (tab === "selling" ? "No trades yet" : "Nothing here yet") : `No ${FILTER_TEXT[filter].toLowerCase()} trades`}
+          title={search ? "No matching trades" : filter === "All" ? (tab === "selling" ? "No trades yet" : "Nothing here yet") : `No ${FILTER_TEXT[filter].toLowerCase()} trades`}
           description={
-            tab === "selling"
-              ? "Create one from a WhatsApp chat in under a minute."
-              : "Trades you're invited to pay will show up here once the seller shares a link."
+            search
+              ? "Try a different title or wallet address, or clear the status filter."
+              : tab === "selling"
+                ? "Create one from a WhatsApp chat in under a minute."
+                : "Trades you're invited to pay will show up here once the seller shares a link."
           }
           action={tab === "selling" ? <Link href="/new"><Button>New trade</Button></Link> : undefined}
         />

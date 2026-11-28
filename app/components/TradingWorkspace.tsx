@@ -11,7 +11,7 @@ import { explainError } from "@/lib/actions";
 import { CLUSTER } from "@/lib/config";
 import { formatDate, formatUsdc, shortAddr } from "@/lib/format";
 import { useProgram } from "@/lib/hooks";
-import { fetchTradesBy } from "@/lib/program";
+import { fetchProfile, fetchTradesBy } from "@/lib/program";
 import { SETTLED, type Trade } from "@/lib/types";
 
 interface NextAction {
@@ -108,6 +108,7 @@ export function TradingWorkspace() {
   const program = useProgram();
   const [data, setData] = useState<{ selling: Trade[]; buying: Trade[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hasProfile, setHasProfile] = useState<boolean | null>(null);
 
   useEffect(() => {
     const key = wallet.publicKey;
@@ -125,6 +126,23 @@ export function TradingWorkspace() {
       .catch((cause: unknown) => {
         if (alive) setError(explainError(cause));
       });
+    return () => {
+      alive = false;
+    };
+  }, [program, wallet.publicKey]);
+
+  // A first-time seller is one click away from a profile; show that nudge only
+  // when the chain confirms there isn't one, never while the read is pending.
+  useEffect(() => {
+    const key = wallet.publicKey;
+    if (!key) {
+      setHasProfile(null);
+      return;
+    }
+    let alive = true;
+    fetchProfile(program, key)
+      .then((profile) => alive && setHasProfile(Boolean(profile)))
+      .catch(() => alive && setHasProfile(null));
     return () => {
       alive = false;
     };
@@ -179,6 +197,24 @@ export function TradingWorkspace() {
           </div>
         )}
       </section>
+
+      {hasProfile === false && address && (
+        <Link
+          href={`/profile/${address}`}
+          className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-marigold/30 bg-marigold-100/70 px-4 py-3.5 transition hover:border-marigold/60"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-marigold/20 text-[#7a4f08]" aria-hidden>
+            <Shield className="h-[18px] w-[18px]" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-ink">Add your seller profile</span>
+            <span className="block text-xs text-muted">Buyers can check who they&rsquo;re paying. It&rsquo;s stored on Solana.</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-forest">
+            Set up profile <ArrowRight className="h-4 w-4" />
+          </span>
+        </Link>
+      )}
 
       {/* Metrics first, then the list. One glance tells you where things stand. */}
       <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:border-white/80 [&>div]:bg-white/85 [&>div]:shadow-[0_8px_30px_-25px_rgba(23,49,37,0.45)]" aria-label="Trade summary">
