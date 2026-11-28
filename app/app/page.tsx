@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useWallet } from "@solana/wallet-adapter-react";
 import { ProfileLookup } from "@/components/ProfileLookup";
 import { BrandLink } from "@/components/Brand";
 import { FooterNav } from "@/components/FooterNav";
 import { TradingWorkspace } from "@/components/TradingWorkspace";
 import { ArrowRight, Check, CheckCircle, Clock, Lock, Shield, Sparkle, Wallet } from "@/components/Icons";
 import { Button } from "@/components/ui";
+import { useConnectWallet } from "@/components/ConnectWalletProvider";
 
 const STEPS = [
   {
@@ -55,11 +55,11 @@ const MILESTONES = [
 const TRUST_POINTS = ["SPL USDC", "Program-owned PDA", "Onchain record"];
 
 export default function Home() {
-  const { connected } = useWallet();
+  const { authenticated } = useConnectWallet();
 
-  // Connected users land straight in their trading workspace; everyone else
+  // Signed-in users land straight in their trading workspace; everyone else
   // sees the marketing page.
-  if (connected) return <TradingWorkspace />;
+  if (authenticated) return <TradingWorkspace />;
 
   return (
     <main className="overflow-hidden">

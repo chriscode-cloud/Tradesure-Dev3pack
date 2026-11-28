@@ -19,7 +19,7 @@ const FILTER_TEXT: Record<string, string> = { All: "All", Created: "Awaiting pay
 
 export default function Dashboard() {
   const wallet = useWallet();
-  const { open } = useConnectWallet();
+  const { open, authenticated } = useConnectWallet();
   const program = useProgram();
   const [tab, setTab] = useState<Tab>("selling");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
@@ -39,13 +39,13 @@ export default function Dashboard() {
     };
   }, [program, wallet.publicKey]);
 
-  if (!wallet.connected) {
+  if (!authenticated) {
     return (
       <PageShell narrow>
         <Card className="text-center">
           <h1 className="font-display text-3xl font-semibold">My trades</h1>
-          <p className="mt-2 text-muted">Connect your wallet to see trades you&rsquo;re selling or buying.</p>
-          <Button className="mt-5" onClick={open}>Connect wallet</Button>
+          <p className="mt-2 text-muted">Sign in with your wallet to see trades you&rsquo;re selling or buying.</p>
+          <Button className="mt-5" onClick={open}>Sign in with Solana</Button>
         </Card>
       </PageShell>
     );

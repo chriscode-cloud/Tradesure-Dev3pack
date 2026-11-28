@@ -14,7 +14,8 @@ import { useConnectWallet } from "./ConnectWalletProvider";
  * button sits at the bottom of the fixed sidebar.
  */
 function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
-  const { publicKey, disconnect, wallet } = useWallet();
+  const { publicKey, wallet } = useWallet();
+  const { signOut, signingOut } = useConnectWallet();
   const [open, setOpen] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const root = useRef<HTMLDivElement | null>(null);
@@ -96,14 +97,15 @@ function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
           <button
             type="button"
             role="menuitem"
+            disabled={signingOut}
             onClick={() => {
               setOpen(false);
-              disconnect();
+              void signOut();
             }}
-            className="flex w-full items-center gap-2.5 rounded-xl bg-clay-100/60 px-3 py-2.5 text-left text-sm font-semibold text-clay transition hover:bg-clay-100"
+            className="flex w-full items-center gap-2.5 rounded-xl bg-clay-100/60 px-3 py-2.5 text-left text-sm font-semibold text-clay transition hover:bg-clay-100 disabled:opacity-60"
           >
             <ExternalLink className="h-4 w-4" />
-            Disconnect wallet
+            {signingOut ? "Signing out…" : "Disconnect wallet"}
           </button>
         </div>
       )}
@@ -111,15 +113,15 @@ function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
   );
 }
 
-/** Disconnected opens the two-step flow; connected shows a reliable account menu. */
+/** A verified backend session opens the account menu; everything else opens sign-in. */
 export function ConnectWalletButton({ placement = "bottom" }: { placement?: "top" | "bottom" }) {
   const { connected } = useWallet();
-  const { open } = useConnectWallet();
+  const { open, authenticated } = useConnectWallet();
 
-  if (connected) return <AccountMenu placement={placement} />;
+  if (authenticated) return <AccountMenu placement={placement} />;
   return (
     <button type="button" className="wallet-adapter-button" onClick={open}>
-      CONNECT WALLET
+      {connected ? "SIGN IN" : "CONNECT WALLET"}
     </button>
   );
 }

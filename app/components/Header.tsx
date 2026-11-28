@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useWallet } from "@solana/wallet-adapter-react";
 import { IS_PLACEHOLDER_PROGRAM } from "@/lib/config";
 import { APP_NAV, PRODUCT_NAV } from "@/lib/nav";
 import { BrandLink } from "@/components/Brand";
 import { ConnectWalletButton } from "@/components/ConnectWalletButton";
+import { useConnectWallet } from "@/components/ConnectWalletProvider";
 
 export function Header() {
   const path = usePathname();
-  const { connected } = useWallet();
-  const nav = connected ? APP_NAV : PRODUCT_NAV;
+  const { authenticated } = useConnectWallet();
+  const nav = authenticated ? APP_NAV : PRODUCT_NAV;
 
   const banner = IS_PLACEHOLDER_PROGRAM ? (
     <div className="border-b border-marigold/25 bg-marigold-100 px-4 py-1.5 text-center text-[11px] font-medium leading-relaxed text-[#7a4f08] sm:text-xs">
@@ -19,8 +19,8 @@ export function Header() {
     </div>
   ) : null;
 
-  // Connected users get the sidebar + topbar from AppFrame instead of this header.
-  if (connected) return banner;
+  // Signed-in users get the sidebar + topbar from AppFrame instead of this header.
+  if (authenticated) return banner;
 
   return (
     <>

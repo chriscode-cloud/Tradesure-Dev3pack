@@ -16,7 +16,7 @@ export function PayView({ address }: { address: string }) {
   const { trade, stats, loading, error, missing } = useTrade(address);
   const wallet = useWallet();
   const { connection } = useConnection();
-  const { open } = useConnectWallet();
+  const { open, authenticated } = useConnectWallet();
   const program = useProgram();
   const now = useChainNow();
   const { run, pending } = useTx();
@@ -132,10 +132,10 @@ export function PayView({ address }: { address: string }) {
           <Notice tone="warn" title="This request has expired">
             The first delivery deadline has passed. Ask the seller to create a new trade.
           </Notice>
-        ) : !wallet.connected ? (
+        ) : !authenticated ? (
           <>
             <Button size="lg" className="w-full gap-2" onClick={open}>
-              <Wallet className="h-4 w-4" /> Connect wallet to pay
+              <Wallet className="h-4 w-4" /> Sign in with Solana to pay
             </Button>
             <p className="text-center text-xs text-muted">You&rsquo;ll review the terms on the next step before signing.</p>
           </>

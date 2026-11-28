@@ -7,6 +7,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { BrandLink } from "@/components/Brand";
 import { ConnectWalletButton } from "@/components/ConnectWalletButton";
 import { ChevronRight, Home, List, Plus, Shield, User } from "@/components/Icons";
+import { useConnectWallet } from "@/components/ConnectWalletProvider";
 import { CLUSTER } from "@/lib/config";
 import { shortAddr } from "@/lib/format";
 
@@ -25,25 +26,25 @@ function labelFor(path: string | null) {
 }
 
 /**
- * Connected-app chrome. Marketing pages keep the public header; once a wallet
- * is connected the product gets a calm sidebar + slim topbar shell on desktop
+ * Signed-in app chrome. Marketing pages keep the public header; once the
+ * backend confirms the session the product gets a sidebar + slim topbar shell
  * and a thumb-friendly bottom bar on mobile. Children render their own <main>.
  */
 export function AppFrame({ children }: { children: React.ReactNode }) {
-  const { connected, publicKey } = useWallet();
+  const { publicKey } = useWallet();
+  const { authenticated } = useConnectWallet();
   const path = usePathname();
   const router = useRouter();
-  const wasConnected = useRef(connected);
+  const wasAuthenticated = useRef(authenticated);
 
-  // Signing out returns you to the public homepage, whether the disconnect
-  // came from our menu or from the wallet app itself. Loading a page while
-  // already disconnected must not trigger a redirect.
+  // The app shell needs a verified backend session, not just a connected
+  // wallet. Losing that session (sign-out or wallet disconnect) goes home.
   useEffect(() => {
-    if (wasConnected.current && !connected) router.replace("/");
-    wasConnected.current = connected;
-  }, [connected, router]);
+    if (wasAuthenticated.current && !authenticated) router.replace("/");
+    wasAuthenticated.current = authenticated;
+  }, [authenticated, router]);
 
-  if (!connected) return <>{children}</>;
+  if (!authenticated) return <>{children}</>;
 
   const address = publicKey?.toBase58() ?? "";
   const links = [

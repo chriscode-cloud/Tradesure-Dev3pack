@@ -4,12 +4,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { useWallet, type Wallet } from "@solana/wallet-adapter-react";
-import { CLUSTER } from "@/lib/config";
+import { authApi } from "@/lib/auth/client";
 
-type ConnectWalletContextValue = { open: () => void; authenticated: boolean };
+type ConnectWalletContextValue = {
+  open: () => void;
+  /** Backend session for this exact wallet — never derived from local state alone. */
+  authenticated: boolean;
+  signOut: () => Promise<void>;
+  signingOut: boolean;
+};
 
 const ConnectWalletContext = createContext<ConnectWalletContextValue | null>(null);
-const AUTH_KEY = "tradesure.siws";
 
 export function useConnectWallet() {
   const value = useContext(ConnectWalletContext);
@@ -64,29 +69,57 @@ function SolanaMark({ className = "" }: { className?: string }) {
   );
 }
 
-/** Sign-In with Solana style message. Signing proves wallet ownership without a transaction. */
-function buildSignInMessage(address: string) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://tradesure.app";
-  const host = typeof window !== "undefined" ? window.location.host : "tradesure.app";
-  const random = globalThis.crypto?.randomUUID?.().replace(/-/g, "").slice(0, 16) ?? Math.random().toString(36).slice(2);
-  return `${host} wants you to sign in with your Solana account:\n${address}\n\nSign in to TradeSure. This proves you own this wallet. It does not send a transaction or cost any fees.\n\nURI: ${origin}\nVersion: 1\nChain ID: solana:${CLUSTER}\nNonce: ${random}\nIssued At: ${new Date().toISOString()}`;
-}
-
 /**
  * Two-step wallet connection plus Web3 wallet authentication:
  * Get started → choose wallet → Continue → Sign in with Solana.
  */
 export function ConnectWalletProvider({ children }: { children: ReactNode }) {
-  const { wallets, wallet, select, connect, connected, publicKey, signMessage } = useWallet();
+  const { wallets, wallet, select, connect, disconnect, connected, publicKey, signMessage } = useWallet();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"intro" | "wallets" | "authenticate">("intro");
   const [selected, setSelected] = useState<WalletName | null>(null);
   const [pending, setPending] = useState<WalletName | null>(null);
   const [signing, setSigning] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [authenticated, setAuthenticated] = useState(false);
+  const [sessionAddress, setSessionAddress] = useState<string | null>(null);
   const attempted = useRef<WalletName | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  // The server owns the session. On load we ask it who is signed in instead of
+  // trusting any value kept in the browser.
+  useEffect(() => {
+    let alive = true;
+    authApi.session().then((session) => {
+      if (alive) setSessionAddress(session.authenticated ? session.address : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const invalidateSession = useCallback(async () => {
+    setSessionAddress(null);
+    try {
+      await authApi.logout();
+    } catch {
+      // Local state is cleared either way; a failed request can't keep a stale session.
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await invalidateSession();
+      disconnect();
+    } finally {
+      setSigningOut(false);
+    }
+  }, [disconnect, invalidateSession, signingOut]);
+
+  const walletAddress = publicKey?.toBase58() ?? null;
+  const authenticated = Boolean(walletAddress && sessionAddress === walletAddress);
 
   const sorted = useMemo(() => {
     const rank = (entry: Wallet) => {
@@ -99,13 +132,14 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
 
   const openModal = useCallback(() => {
     attempted.current = null;
-    setStep("intro");
+    // A connected wallet without a server session goes straight to signing.
+    setStep(walletAddress && sessionAddress !== walletAddress ? "authenticate" : "intro");
     setSelected(null);
     setPending(null);
     setSigning(false);
     setError(null);
     setOpen(true);
-  }, []);
+  }, [walletAddress, sessionAddress]);
 
   const closeModal = useCallback(() => {
     setOpen(false);
@@ -142,12 +176,12 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
     };
   }, [open, closeModal]);
 
+  const wasConnected = useRef(connected);
   useEffect(() => {
-    if (!connected) {
-      setAuthenticated(false);
-      sessionStorage.removeItem(AUTH_KEY);
-    }
-  }, [connected]);
+    // Disconnecting from the wallet app (not just our menu) also ends the server session.
+    if (wasConnected.current && !connected && sessionAddress) void invalidateSession();
+    wasConnected.current = connected;
+  }, [connected, sessionAddress, invalidateSession]);
 
   // `select()` only swaps the active adapter. Wait for that adapter to be in
   // place before asking it to connect, then move to the signature step.
@@ -156,7 +190,12 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
     if (connected) {
       attempted.current = null;
       setPending(null);
-      setStep("authenticate");
+      // A restored server session means no new signature is needed.
+      if (walletAddress && sessionAddress === walletAddress) {
+        setOpen(false);
+      } else {
+        setStep("authenticate");
+      }
       return;
     }
     if (attempted.current === pending) return;
@@ -173,7 +212,7 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
         attempted.current = null;
       })
       .finally(() => setPending(null));
-  }, [pending, wallet, connected, connect]);
+  }, [pending, wallet, connected, connect, walletAddress, sessionAddress]);
 
   const continueConnect = () => {
     if (!selected || pending) return;
@@ -189,13 +228,14 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
     setSigning(true);
     setError(null);
     try {
-      const message = buildSignInMessage(publicKey.toBase58());
-      const signature = await signMessage(new TextEncoder().encode(message));
-      sessionStorage.setItem(
-        AUTH_KEY,
-        JSON.stringify({ address: publicKey.toBase58(), message, signature: Array.from(signature) }),
-      );
-      setAuthenticated(true);
+      // 1. Ask the backend for the message and nonce. The browser cannot alter it.
+      const challenge = await authApi.challenge(publicKey.toBase58());
+      // 2. Prove wallet ownership by signing the server-issued message.
+      const signature = await signMessage(new TextEncoder().encode(challenge.message));
+      // 3. The backend verifies the signature and sets the session cookie.
+      //    Only its response makes this app treat the user as authenticated.
+      const session = await authApi.verify(challenge.message, Array.from(signature));
+      setSessionAddress(session.address);
       setOpen(false);
     } catch (cause) {
       setError(
@@ -209,7 +249,7 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ConnectWalletContext.Provider value={{ open: openModal, authenticated }}>
+    <ConnectWalletContext.Provider value={{ open: openModal, authenticated, signOut, signingOut }}>
       {children}
       {open && typeof document !== "undefined" &&
         createPortal(
@@ -342,7 +382,7 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
                     Sign in with Solana
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-white/60">
-                    Approve one message in <span className="font-medium text-white">{wallet?.adapter.name}</span> to prove this wallet is yours.
+                    Approve one message in <span className="font-medium text-white">{wallet?.adapter.name}</span>. Our server verifies it before your account unlocks.
                   </p>
                   {publicKey && (
                     <p className="mt-4 break-all rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-[11px] text-white/70">

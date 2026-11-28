@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useWallet } from "@solana/wallet-adapter-react";
 import { APP_NAV, PRODUCT_NAV } from "@/lib/nav";
+import { useConnectWallet } from "@/components/ConnectWalletProvider";
 
 export function FooterNav() {
-  const { connected } = useWallet();
-  const links = connected ? APP_NAV : PRODUCT_NAV;
+  const { authenticated } = useConnectWallet();
+  const links = authenticated ? APP_NAV : PRODUCT_NAV;
 
   return (
     <div className="flex flex-col gap-4 self-start sm:flex-row sm:gap-8">

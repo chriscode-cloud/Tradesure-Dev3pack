@@ -1,17 +1,37 @@
 # TradeSure — web app
 
-Next.js (App Router) + TypeScript + Tailwind v4 frontend for TradeSure. The trade assistant runs in the browser; there are no server routes or secret keys in this app.
+Next.js (App Router) + TypeScript + Tailwind v4 frontend for TradeSure. The trade assistant runs in the browser; authentication and sessions run on the server through the API routes in `app/api/auth/`.
 
 ## Run it
 
 ```bash
 cd app
-cp .env.example .env           # fill in what you have; everything is optional for a first look
+cp .env.example .env           # fill in what you have
 npm install
 npm run dev                    # http://localhost:3000
 ```
 
-`.env` is gitignored. Keep all local keys and public config there; `.env.example` is the tracked template.
+`.env` is gitignored. Keep all local keys and public config there; `.env.example` is the tracked template. Set `AUTH_SECRET` to a random string of at least 32 characters (`openssl rand -hex 32`) before deploying.
+
+## Sign-In with Solana (backend-owned)
+
+The browser never decides that a user is signed in. It only signs a message the server wrote:
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/auth/challenge` | Validates the wallet address, writes a domain/URI/nonce/expiry message, and stores the one-time challenge server-side. |
+| `POST /api/auth/verify` | Consumes the challenge, checks the exact message and Ed25519 signature against the address, then sets an HTTP-only, SameSite session cookie. |
+| `GET /api/auth/session` | Restores the session from that cookie on page load. The frontend trusts this response, not `sessionStorage`. |
+| `POST /api/auth/logout` | Revokes the session id and clears the cookie. Called by both the account menu and a wallet-app disconnect. |
+
+Details:
+
+- The app shell, connected navigation and "sign" buttons require a backend-verified session for the currently connected wallet. A connected wallet on its own is not treated as authenticated.
+- Challenges expire after 5 minutes and are single-use. Sessions last 7 days and are revoked on sign-out.
+- `AUTH_APP_URL` (or `NEXT_PUBLIC_APP_URL`) fixes the domain in the message. Browser POSTs from other origins are rejected; add trusted origins to `AUTH_ALLOWED_ORIGINS` if needed.
+- Challenges and revocations live in process memory. For multiple server instances, replace the two collections in `lib/auth/server.ts` with a shared store; the signed cookie itself needs no shared state.
+- Nothing here replaces on-chain signatures: trade instructions still require the wallet to sign transactions.
+
 
 - **Without a deployed program** the landing page, `/new` (assistant + form + review) and the local assistant all work. Anything that signs or reads trades will fail until `NEXT_PUBLIC_PROGRAM_ID` points at the backend team's program — a banner says so.
 - **Trade assistant** uses a local rules parser, so pasted text is drafted without an API call or an API key. It flags anything unclear for the user to check.
@@ -33,8 +53,9 @@ npm run dev                    # http://localhost:3000
 ## Layout
 
 ```
-app/                  routes
+app/                  routes, including app/api/auth/* (server-side sign-in)
 components/           UI kit, header, providers, per-page components
+lib/auth/             server session store + browser API client
 lib/config.ts         env, constants, explorer links
 lib/program.ts        Anchor client, PDA helpers, decoding, reads (memcmp on seller/buyer)
 lib/actions.ts        one builder per instruction + send/confirm + error explanation

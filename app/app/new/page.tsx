@@ -24,7 +24,7 @@ const stepIndex: Record<Step, number> = { edit: 0, review: 1, done: 2 };
 
 export default function NewTradePage() {
   const wallet = useWallet();
-  const { open } = useConnectWallet();
+  const { open, authenticated } = useConnectWallet();
   const program = useProgram();
   const now = useChainNow(5000);
   const { run, pending } = useTx();
@@ -128,9 +128,9 @@ export default function NewTradePage() {
           trade={parsed}
           openFlags={openFlags}
           onBack={backToEdit}
-          onSign={wallet.connected ? sign : open}
+          onSign={authenticated ? sign : open}
           signing={pending === "create"}
-          connected={wallet.connected}
+          connected={authenticated}
         />
       </PageShell>
     );
