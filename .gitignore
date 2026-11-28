@@ -1,7 +1,15 @@
 node_modules/
 .env
-.env*.local
+.env.*
+!.env.example
 .DS_Store
 target/
 .anchor/
 _to_delete/
+
+# Wallet and private key material
+*.keypair.json
+*-keypair.json
+id.json
+*.pem
+*.key

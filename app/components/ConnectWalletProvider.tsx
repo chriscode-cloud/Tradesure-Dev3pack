@@ -4,10 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { useWallet, type Wallet } from "@solana/wallet-adapter-react";
+import { CLUSTER } from "@/lib/config";
 
-type ConnectWalletContextValue = { open: () => void };
+type ConnectWalletContextValue = { open: () => void; authenticated: boolean };
 
 const ConnectWalletContext = createContext<ConnectWalletContextValue | null>(null);
+const AUTH_KEY = "tradesure.siws";
 
 export function useConnectWallet() {
   const value = useContext(ConnectWalletContext);
@@ -15,22 +17,65 @@ export function useConnectWallet() {
   return value;
 }
 
-const FEATURED = ["Phantom", "Solflare"];
+const FEATURED = ["Phantom", "MetaMask", "Solflare", "Backpack", "Coinbase Wallet", "Trust Wallet"];
 const isReady = (entry: Wallet) =>
   entry.readyState === WalletReadyState.Installed || entry.readyState === WalletReadyState.Loadable;
 
+/** Official Solana logomark: three stacked parallelograms in the brand gradient. */
+function SolanaMark({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 397.7 311.7" className={className} aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="solana-mark-a" x1="56.8" y1="266" x2="338.3" y2="380.5" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#9945FF" />
+          <stop offset="1" stopColor="#14F195" />
+        </linearGradient>
+        <linearGradient id="solana-mark-b" x1="-0.3" y1="32" x2="281.2" y2="146.5" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#9945FF" />
+          <stop offset="1" stopColor="#14F195" />
+        </linearGradient>
+        <linearGradient id="solana-mark-c" x1="28.3" y1="149" x2="309.7" y2="263.5" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#9945FF" />
+          <stop offset="1" stopColor="#14F195" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1l62.7-62.7z"
+        fill="url(#solana-mark-a)"
+      />
+      <path
+        d="M64.6 3.8C67 1.4 70.3 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1L64.6 3.8z"
+        fill="url(#solana-mark-b)"
+      />
+      <path
+        d="M333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1l-62.7-62.7z"
+        fill="url(#solana-mark-c)"
+      />
+    </svg>
+  );
+}
+
+/** Sign-In with Solana style message. Signing proves wallet ownership without a transaction. */
+function buildSignInMessage(address: string) {
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://tradesure.app";
+  const host = typeof window !== "undefined" ? window.location.host : "tradesure.app";
+  const random = globalThis.crypto?.randomUUID?.().replace(/-/g, "").slice(0, 16) ?? Math.random().toString(36).slice(2);
+  return `${host} wants you to sign in with your Solana account:\n${address}\n\nSign in to TradeSure. This proves you own this wallet. It does not send a transaction or cost any fees.\n\nURI: ${origin}\nVersion: 1\nChain ID: solana:${CLUSTER}\nNonce: ${random}\nIssued At: ${new Date().toISOString()}`;
+}
+
 /**
- * Two-step wallet connection: an intro screen with "Get started", then the
- * wallet list with an explicit "Continue" button that sends the connect
- * request to the chosen wallet. Styled after the Solana Wallet Adapter modal.
+ * Two-step wallet connection plus Web3 wallet authentication:
+ * Get started → choose wallet → Continue → Sign in with Solana.
  */
 export function ConnectWalletProvider({ children }: { children: ReactNode }) {
-  const { wallets, wallet, select, connect, connected } = useWallet();
+  const { wallets, wallet, select, connect, connected, publicKey, signMessage } = useWallet();
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<"intro" | "wallets">("intro");
+  const [step, setStep] = useState<"intro" | "wallets" | "authenticate">("intro");
   const [selected, setSelected] = useState<WalletName | null>(null);
   const [pending, setPending] = useState<WalletName | null>(null);
+  const [signing, setSigning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [authenticated, setAuthenticated] = useState(false);
   const attempted = useRef<WalletName | null>(null);
 
   const sorted = useMemo(() => {
@@ -43,9 +88,11 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
   }, [wallets]);
 
   const openModal = useCallback(() => {
+    attempted.current = null;
     setStep("intro");
     setSelected(null);
     setPending(null);
+    setSigning(false);
     setError(null);
     setOpen(true);
   }, []);
@@ -69,23 +116,28 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
     };
   }, [open, closeModal]);
 
+  useEffect(() => {
+    if (!connected) {
+      setAuthenticated(false);
+      sessionStorage.removeItem(AUTH_KEY);
+    }
+  }, [connected]);
+
   // `select()` only swaps the active adapter. Wait for that adapter to be in
-  // place before asking it to connect, then let the wallet prompt the user.
+  // place before asking it to connect, then move to the signature step.
   useEffect(() => {
     if (!pending || !wallet || wallet.adapter.name !== pending) return;
     if (connected) {
       attempted.current = null;
       setPending(null);
-      setOpen(false);
+      setStep("authenticate");
       return;
     }
     if (attempted.current === pending) return;
     attempted.current = pending;
     setError(null);
     connect()
-      .then(() => {
-        setOpen(false);
-      })
+      .then(() => setStep("authenticate"))
       .catch((cause: unknown) => {
         setError(
           cause instanceof Error && cause.message
@@ -103,8 +155,35 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
     select(selected);
   };
 
+  const signIn = async () => {
+    if (!publicKey || !signMessage) {
+      setError("This wallet can't sign messages. Choose a wallet that supports Sign-In with Solana.");
+      return;
+    }
+    setSigning(true);
+    setError(null);
+    try {
+      const message = buildSignInMessage(publicKey.toBase58());
+      const signature = await signMessage(new TextEncoder().encode(message));
+      sessionStorage.setItem(
+        AUTH_KEY,
+        JSON.stringify({ address: publicKey.toBase58(), message, signature: Array.from(signature) }),
+      );
+      setAuthenticated(true);
+      setOpen(false);
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : "Sign-in was cancelled. Approve the message in your wallet to continue.",
+      );
+    } finally {
+      setSigning(false);
+    }
+  };
+
   return (
-    <ConnectWalletContext.Provider value={{ open: openModal }}>
+    <ConnectWalletContext.Provider value={{ open: openModal, authenticated }}>
       {children}
       {open && typeof document !== "undefined" &&
         createPortal(
@@ -133,14 +212,15 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
 
               {step === "intro" ? (
                 <div className="px-8 pb-8 pt-14 text-center">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#9945FF] to-[#14F195] text-2xl font-bold text-[#10141f]">
-                    T
-                  </div>
-                  <h2 id="connect-wallet-title" className="mt-5 text-2xl font-medium leading-9">
-                    Connect your wallet
+                  <SolanaMark className="mx-auto h-14 w-16" />
+                  <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#14F195]">
+                    Web3 wallet authentication
+                  </p>
+                  <h2 id="connect-wallet-title" className="mt-1 text-2xl font-medium leading-9">
+                    Sign in with Solana
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-white/60">
-                    TradeSure uses your Solana wallet to sign trades. Your keys never leave the wallet.
+                    Verify that you own your wallet with a message signature. TradeSure never asks for your seed phrase.
                   </p>
                   <button
                     type="button"
@@ -149,9 +229,9 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
                   >
                     Get started
                   </button>
-                  <p className="mt-4 text-xs text-white/40">Takes a few seconds. No account or password.</p>
+                  <p className="mt-4 text-xs text-white/40">No transaction. No gas fees.</p>
                 </div>
-              ) : (
+              ) : step === "wallets" ? (
                 <div className="px-6 pb-6 pt-14">
                   <h2 id="connect-wallet-title" className="text-center text-xl font-medium leading-8">
                     Choose a wallet to continue
@@ -180,7 +260,7 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
                               ready ? "bg-[#14F195]/15 text-[#14F195]" : "bg-white/10 text-white/50"
                             }`}
                           >
-                            {ready ? "Detected" : "Install"}
+                            {ready ? (FEATURED.includes(name) ? "Popular" : "Detected") : "Install"}
                           </span>
                         </>
                       );
@@ -225,6 +305,41 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
                     className="mt-3 w-full text-center text-xs text-white/50 underline underline-offset-2 hover:text-white"
                   >
                     Back
+                  </button>
+                </div>
+              ) : (
+                <div className="px-8 pb-8 pt-14 text-center">
+                  <SolanaMark className="mx-auto h-12 w-14" />
+                  <h2 id="connect-wallet-title" className="mt-4 text-2xl font-medium leading-9">
+                    Sign in with Solana
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-white/60">
+                    Approve one message in <span className="font-medium text-white">{wallet?.adapter.name}</span> to prove this wallet is yours.
+                  </p>
+                  {publicKey && (
+                    <p className="mt-4 break-all rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-[11px] text-white/70">
+                      {publicKey.toBase58()}
+                    </p>
+                  )}
+                  {error && <p className="mt-4 text-xs text-[#ff8a8a]">{error}</p>}
+                  <button
+                    type="button"
+                    onClick={signIn}
+                    disabled={signing}
+                    className="mt-6 w-full rounded-md bg-gradient-to-r from-[#9945FF] to-[#14F195] px-4 py-3 text-sm font-semibold text-[#10141f] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {signing ? "Waiting for your signature…" : "Sign message"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep("wallets");
+                      setError(null);
+                    }}
+                    disabled={signing}
+                    className="mt-3 text-xs text-white/50 underline underline-offset-2 hover:text-white disabled:opacity-40"
+                  >
+                    Use a different wallet
                   </button>
                 </div>
               )}

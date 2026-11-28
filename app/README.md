@@ -6,10 +6,12 @@ Next.js (App Router) + TypeScript + Tailwind v4 frontend for TradeSure. The trad
 
 ```bash
 cd app
-cp .env.example .env.local     # fill in what you have; everything is optional for a first look
+cp .env.example .env           # fill in what you have; everything is optional for a first look
 npm install
 npm run dev                    # http://localhost:3000
 ```
+
+`.env` is gitignored. Keep all local keys and public config there; `.env.example` is the tracked template.
 
 - **Without a deployed program** the landing page, `/new` (assistant + form + review) and the local assistant all work. Anything that signs or reads trades will fail until `NEXT_PUBLIC_PROGRAM_ID` points at the backend team's program — a banner says so.
 - **Trade assistant** uses a local rules parser, so pasted text is drafted without an API call or an API key. It flags anything unclear for the user to check.

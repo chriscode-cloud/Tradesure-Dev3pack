@@ -1,8 +1,17 @@
 "use client";
 
 import { Buffer } from "buffer";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createSolanaClient } from "@metamask/connect-solana";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
+import {
+  CoinbaseWalletAdapter,
+  PhantomWalletAdapter,
+  SolflareWalletAdapter,
+  TokenPocketWalletAdapter,
+  TorusWalletAdapter,
+  TrustWalletAdapter,
+} from "@solana/wallet-adapter-wallets";
 import { RPC_URL } from "@/lib/config";
 import { ConnectWalletProvider } from "./ConnectWalletProvider";
 import { ToastProvider } from "./Toast";
@@ -13,9 +22,38 @@ if (typeof window !== "undefined" && !(window as unknown as { Buffer?: unknown }
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  // Phantom and Solflare register themselves through the Wallet Standard,
-  // so no adapter packages are needed here.
-  const wallets = useMemo(() => [], []);
+  const [walletsReady, setWalletsReady] = useState(false);
+
+  // MetaMask registers itself through Wallet Standard. It must be registered
+  // before WalletProvider mounts so it appears in the wallet picker.
+  useEffect(() => {
+    let alive = true;
+    createSolanaClient({ dapp: { name: "TradeSure", url: window.location.origin } })
+      .catch(() => undefined)
+      .finally(() => alive && setWalletsReady(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Popular Solana wallets. Backpack, MetaMask and other Wallet Standard
+  // wallets are discovered automatically and added to this list.
+  const wallets = useMemo(
+    () => [
+      new PhantomWalletAdapter(),
+      new SolflareWalletAdapter(),
+      new CoinbaseWalletAdapter(),
+      new TrustWalletAdapter(),
+      new TorusWalletAdapter(),
+      new TokenPocketWalletAdapter(),
+    ],
+    [],
+  );
+
+  if (!walletsReady) {
+    return <div className="flex min-h-screen items-center justify-center bg-paper text-sm text-muted">Loading wallets…</div>;
+  }
+
   return (
     <ConnectionProvider endpoint={RPC_URL} config={{ commitment: "confirmed" }}>
       <WalletProvider wallets={wallets} autoConnect={false}>

@@ -3,7 +3,14 @@ node_modules/
 out/
 *.tsbuildinfo
 .env
-.env.local
-.env*.local
+.env.*
+!.env.example
 .vercel
 .DS_Store
+
+# Wallet and private key material
+*.keypair.json
+*-keypair.json
+id.json
+*.pem
+*.key
