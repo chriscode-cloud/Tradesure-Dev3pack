@@ -12,7 +12,7 @@ import {
   TorusWalletAdapter,
   TrustWalletAdapter,
 } from "@solana/wallet-adapter-wallets";
-import { RPC_URL } from "@/lib/config";
+import { CLUSTER, RPC_URL } from "@/lib/config";
 import { ConnectWalletProvider } from "./ConnectWalletProvider";
 import { ToastProvider } from "./Toast";
 import "@solana/wallet-adapter-react-ui/styles.css";
@@ -27,7 +27,19 @@ export function Providers({ children }: { children: ReactNode }) {
   // never blocks the whole app from rendering (the old gate waited on an
   // extension/network-dependent promise before showing any page).
   useEffect(() => {
-    void createSolanaClient({ dapp: { name: "TradeSure", url: window.location.origin } }).catch(() => undefined);
+    // MetaMask Connect Solana defaults to a mainnet-only scope. Register the
+    // cluster this app actually uses, or MetaMask simulates/signs on mainnet.
+    // Devnet/testnet are supported by the browser extension only.
+    const supportedNetworks =
+      CLUSTER === "mainnet-beta"
+        ? { mainnet: RPC_URL }
+        : CLUSTER === "testnet"
+          ? { testnet: RPC_URL }
+          : { devnet: RPC_URL };
+    void createSolanaClient({
+      dapp: { name: "TradeSure", url: window.location.origin },
+      api: { supportedNetworks },
+    }).catch(() => undefined);
   }, []);
 
   // Popular Solana wallets. Backpack, MetaMask and other Wallet Standard
