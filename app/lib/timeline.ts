@@ -65,10 +65,6 @@ export function describeEvent(e: TimelineEvent): string {
       return e.data.byTimeout ? `Part ${i} paid automatically after the review window` : `Part ${i} approved and paid`;
     case "MilestoneRefunded":
       return `Part ${i} refunded to the buyer`;
-    case "DisputeRaised":
-      return `Dispute raised on part ${i}`;
-    case "DisputeResolved":
-      return `Arbitrator settled part ${i}: ${(Number(e.data.sellerBps) / 100).toFixed(0)}% to seller`;
     case "CancelRequested":
       return "Cancellation requested";
     case "TradeCompleted":

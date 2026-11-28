@@ -28,7 +28,6 @@ npm run dev                    # http://localhost:3000
 | `/pay/[trade]` | Buyer | Mobile-first terms page, seller badge, balance check, `fund_trade` |
 | `/trade/[trade]` | Seller, buyer | Per-part actions shown only to the party allowed now, chain-clock countdowns, evidence verify, timeline with Explorer links, live via `onAccountChange` |
 | `/profile/[wallet]` | Anyone | `SellerStats` + trade list |
-| `/arbitrate` | Arbitrator | Disputed parts, evidence, 0–100% split slider |
 | `/dashboard` | Seller, buyer | Selling / buying tabs, status filter |
 
 ## Layout
@@ -37,7 +36,7 @@ npm run dev                    # http://localhost:3000
 app/                  routes
 components/           UI kit, header, providers, per-page components
 lib/config.ts         env, constants, explorer links
-lib/program.ts        Anchor client, PDA helpers, decoding, reads (memcmp on seller/buyer/arbitrator)
+lib/program.ts        Anchor client, PDA helpers, decoding, reads (memcmp on seller/buyer)
 lib/actions.ts        one builder per instruction + send/confirm + error explanation
 lib/rules.ts          which buttons each party sees (mirrors spec §4.3 / §5.1 table)
 lib/timeline.ts       event history from transaction logs
@@ -57,27 +56,24 @@ Corrections to the spec, and why:
 4. **Profile uses "delivered %" = released / (released + refunds)** instead of on-time rate. `milestones_on_time` is always equal to `milestones_released`, because delivery after the deadline is impossible (rule 4). Keep the field if you like; the UI doesn't rely on it.
 5. **The agent never fills `buyer_wallet`.** If an address appears in the pasted text, it's offered as a one-click suggestion with a "confirm with the buyer" note, and suppressed entirely if the text contains instructions aimed at the assistant.
 6. **Review window can be set in minutes** on the form, so the 60-second demo window is possible without a special mode.
-7. Two error codes added at the end of the list: `CancelNotRequested` (6018) and `VaultNotEmpty` (6019).
-
-Still worth a decision (not changed): a disputed part freezes forever if the arbitrator never acts. A fallback such as "after N days, split 50/50 or refund" would close that gap.
+7. Two error codes added at the end of the list: `CancelNotRequested` (6017) and `VaultNotEmpty` (6018).
+8. Arbitrator accounts and dispute resolution have been removed end-to-end. A delivered part is either approved by the buyer or paid automatically when the review window ends; the buyer can reclaim funds if the seller misses a deadline.
 
 ### Account lists the frontend sends (`accountsStrict`)
 
 | Instruction | Accounts |
 | --- | --- |
-| `create_trade(trade_id u64, title, milestones Vec<{amount u64, deadline i64, label [u8;32]}>, review_window i64)` | seller (signer, mut), buyer, arbitrator, mint, trade (init), vault (init ATA of trade), seller_stats (init_if_needed), token_program, associated_token_program, system_program |
+| `create_trade(trade_id u64, title, milestones Vec<{amount u64, deadline i64, label [u8;32]}>, review_window i64)` | seller (signer, mut), buyer, mint, trade (init), vault (init ATA of trade), seller_stats (init_if_needed), token_program, associated_token_program, system_program |
 | `fund_trade()` | buyer (signer), trade, mint, buyer_token, vault, token_program |
 | `cancel_trade()` | seller (signer), trade, mint, vault, token_program |
 | `submit_delivery(index u8, evidence_hash [u8;32], evidence_uri)` | seller (signer), trade |
 | `approve_milestone(index)` | buyer (signer), trade, seller_stats, mint, vault, seller_token, token_program |
 | `claim_after_timeout(index)` | seller (signer), trade, seller_stats, mint, vault, seller_token, token_program |
 | `refund_after_deadline(index)` | buyer (signer), trade, seller_stats, mint, vault, buyer_token, token_program |
-| `raise_dispute(index)` | buyer (signer), trade, seller_stats |
-| `resolve_dispute(index, seller_bps u16)` | arbitrator (signer), trade, seller_stats, mint, vault, seller_token, buyer_token, token_program |
 | `request_cancel()` | party (signer: seller or buyer), trade |
 | `accept_cancel()` | party (signer: the other one), trade, seller_stats, mint, vault, buyer_token, token_program |
 | `close_trade()` | seller (signer), trade, mint, vault, token_program |
 
 The frontend prepends an idempotent "create associated token account" instruction for every payout destination, so the program can require that `seller_token` / `buyer_token` already exist instead of using `init_if_needed`.
 
-`Trade` field order matters: `seller`, `buyer`, `arbitrator` must stay the first three fields (byte offsets 8, 40, 72) because the dashboard filters on them.
+`Trade` field order matters: `seller` and `buyer` must stay the first two fields (byte offsets 8 and 40) because the dashboard filters on them. The program changed to remove arbitration, so the backend team must redeploy and publish the matching IDL.

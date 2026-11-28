@@ -1,6 +1,6 @@
 import type { PublicKey } from "@solana/web3.js";
 import type { Draft } from "./agent/types";
-import { DEFAULT_ARBITRATOR, MAX_MILESTONES, MAX_TITLE_BYTES, MIN_REVIEW_WINDOW } from "./config";
+import { MAX_MILESTONES, MAX_TITLE_BYTES, MIN_REVIEW_WINDOW } from "./config";
 import { fromLocalInput, parseUsdc, toLocalInput, utf8Length } from "./format";
 import { parsePubkey } from "./program";
 import type { MilestoneDraft } from "./actions";
@@ -17,7 +17,6 @@ export interface MilestoneForm {
 export interface TradeFormState {
   title: string;
   buyer: string;
-  arbitrator: string;
   reviewValue: string;
   reviewUnit: ReviewUnit;
   milestones: MilestoneForm[];
@@ -29,7 +28,6 @@ export function emptyForm(): TradeFormState {
   return {
     title: "",
     buyer: "",
-    arbitrator: DEFAULT_ARBITRATOR,
     reviewValue: "72",
     reviewUnit: "hours",
     milestones: [{ label: "", amount: "", deadline: toLocalInput(inAWeek) }],
@@ -55,7 +53,6 @@ export function draftToForm(draft: Draft, current: TradeFormState): TradeFormSta
 export interface ParsedTrade {
   title: string;
   buyer: PublicKey;
-  arbitrator: PublicKey;
   reviewWindow: number;
   milestones: MilestoneDraft[];
   total: bigint;
@@ -72,12 +69,7 @@ export function validateForm(f: TradeFormState, seller: PublicKey | null, nowSec
   if (!f.buyer.trim()) errors.buyer = "Ask the buyer for their Solana wallet address.";
   else if (!buyer) errors.buyer = "That isn't a valid Solana address.";
 
-  const arbitrator = parsePubkey(f.arbitrator);
-  if (!arbitrator) errors.arbitrator = "Enter the arbitrator's wallet address.";
-
   if (seller && buyer && seller.equals(buyer)) errors.buyer = "The buyer must be a different wallet from yours.";
-  if (seller && arbitrator && seller.equals(arbitrator)) errors.arbitrator = "The arbitrator can't be you.";
-  if (buyer && arbitrator && buyer.equals(arbitrator)) errors.arbitrator = "The arbitrator can't be the buyer.";
 
   const rv = Number(f.reviewValue);
   const reviewWindow = Math.round(rv * UNIT_SECONDS[f.reviewUnit]);
@@ -102,8 +94,8 @@ export function validateForm(f: TradeFormState, seller: PublicKey | null, nowSec
     }
   });
 
-  const ok = Object.keys(errors).length === 0 && buyer && arbitrator;
-  return { errors, parsed: ok ? { title, buyer: buyer!, arbitrator: arbitrator!, reviewWindow, milestones, total } : null };
+  const ok = Object.keys(errors).length === 0 && buyer;
+  return { errors, parsed: ok ? { title, buyer: buyer!, reviewWindow, milestones, total } : null };
 }
 
 /** Map agent flag fields ("milestones[1].deadline") to form keys ("milestones.1.deadline"). */

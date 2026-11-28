@@ -11,7 +11,7 @@ export default function TermsPage() {
     <PageShell>
       <PageHeading title="Terms and conditions" description="The rules for using TradeSure. Last updated 28 November 2026." />
 
-      <div className="space-y-5">
+      <div className="max-w-3xl space-y-4">
         <Notice tone="warn" title="Read this before you create a trade">
           TradeSure locks SPL USDC in a Solana program. It does not hold your funds, verify the quality of anyone&rsquo;s work, or replace a written contract. Only create trades you understand and can sign with a wallet you control.
         </Notice>
@@ -26,11 +26,11 @@ export default function TermsPage() {
         <Card>
           <h2 className="font-display text-xl font-semibold">2. How a trade works</h2>
           <ul className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-muted">
-            <li>The seller describes the work, price, milestones and review window. Either party can suggest an arbitrator.</li>
+            <li>The seller describes the work, price, milestones and review window for the buyer to review.</li>
             <li>The buyer reviews the terms and funds the trade. SPL USDC is transferred into a program-owned PDA, not to a TradeSure account.</li>
             <li>The seller submits evidence for each milestone. A SHA-256 fingerprint of a delivered file is recorded so the file can be checked later.</li>
             <li>The buyer approves a milestone and the program releases that portion to the seller. If the buyer does not respond before the review window ends, the program can release it automatically.</li>
-            <li>Disputes can be escalated to the chosen arbitrator, whose onchain decision determines the outcome for that milestone.</li>
+            <li>Either party can request a mutual cancellation before any delivery is submitted; undelivered parts are refunded to the buyer.</li>
           </ul>
         </Card>
 
@@ -65,12 +65,12 @@ export default function TermsPage() {
         <Card>
           <h2 className="font-display text-xl font-semibold">7. No warranty; limits of liability</h2>
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            TradeSure is provided as-is. To the extent permitted by law, the team operating this deployment is not liable for lost profits, lost funds, business interruption, or claims arising from a counterparty&rsquo;s conduct, an arbitrator&rsquo;s decision, a wallet or RPC failure, or the public nature of blockchain and IPFS data. This does not limit liability that cannot lawfully be limited.
+            TradeSure is provided as-is. To the extent permitted by law, the team operating this deployment is not liable for lost profits, lost funds, business interruption, or claims arising from a counterparty&rsquo;s conduct, a wallet or RPC failure, or the public nature of blockchain and IPFS data. This does not limit liability that cannot lawfully be limited.
           </p>
         </Card>
 
         <Card>
-          <h2 className="font-display text-xl font-semibold">8. Changes and disputes</h2>
+          <h2 className="font-display text-xl font-semibold">8. Changes and contact</h2>
           <p className="mt-3 text-sm leading-relaxed text-muted">
             We may update these terms as the app changes; the date at the top shows the latest version. If a disagreement arises, contact the team that provided this deployment first and include the trade address so we can look at the onchain record. These terms are governed by the law applicable to the operator of this deployment, without limiting mandatory consumer protections in your jurisdiction.
           </p>

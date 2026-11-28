@@ -14,7 +14,6 @@ pub const MAX_MILESTONES: usize = 3;
 pub const MIN_REVIEW_WINDOW: i64 = 60;
 pub const MAX_TITLE_LEN: usize = 64;
 pub const MAX_URI_LEN: usize = 100;
-pub const BPS_DENOMINATOR: u16 = 10_000;
 
 #[program]
 pub mod tradesure {
@@ -48,11 +47,7 @@ pub mod tradesure {
 
         let seller = ctx.accounts.seller.key();
         let buyer = ctx.accounts.buyer.key();
-        let arbitrator = ctx.accounts.arbitrator.key();
-        require!(
-            seller != buyer && seller != arbitrator && buyer != arbitrator,
-            TradesureError::InvalidParties
-        );
+        require!(seller != buyer, TradesureError::InvalidParties);
 
         let mut total_amount: u64 = 0;
         let mut previous_deadline: i64 = 0;
@@ -63,7 +58,6 @@ pub mod tradesure {
             delivered_at: 0,
             review_deadline: 0,
             evidence_hash: [0; 32],
-            seller_bps: 0,
             label: [0; 32],
         });
 
@@ -85,7 +79,6 @@ pub mod tradesure {
                 delivered_at: 0,
                 review_deadline: 0,
                 evidence_hash: [0; 32],
-                seller_bps: 0,
                 label: input.label,
             };
         }
@@ -94,7 +87,6 @@ pub mod tradesure {
             let trade = &mut ctx.accounts.trade;
             trade.seller = seller;
             trade.buyer = buyer;
-            trade.arbitrator = arbitrator;
             trade.mint = ctx.accounts.mint.key();
             trade.trade_id = trade_id;
             trade.title = title;
@@ -432,123 +424,6 @@ pub mod tradesure {
         maybe_complete(trade, &mut ctx.accounts.seller_stats, now)
     }
 
-    // --------------------------------------------------------------- dispute
-
-    pub fn raise_dispute(ctx: Context<RaiseDispute>, index: u8) -> Result<()> {
-        let now = Clock::get()?.unix_timestamp;
-        let trade = &mut ctx.accounts.trade;
-        require!(
-            trade.status == TradeStatus::Funded,
-            TradesureError::InvalidTradeStatus
-        );
-        let i = milestone_index(trade, index)?;
-        require!(
-            trade.milestones[i].status == MilestoneStatus::Delivered,
-            TradesureError::InvalidMilestoneStatus
-        );
-        require!(
-            now <= trade.milestones[i].review_deadline,
-            TradesureError::ReviewWindowClosed
-        );
-
-        trade.milestones[i].status = MilestoneStatus::Disputed;
-        incr_u32(&mut ctx.accounts.seller_stats.disputes)?;
-
-        emit!(DisputeRaised {
-            trade: trade.key(),
-            index,
-            timestamp: now,
-        });
-        Ok(())
-    }
-
-    // -------------------------------------------------------------- resolve
-
-    pub fn resolve_dispute(ctx: Context<ResolveDispute>, index: u8, seller_bps: u16) -> Result<()> {
-        let now = Clock::get()?.unix_timestamp;
-        require!(seller_bps <= BPS_DENOMINATOR, TradesureError::InvalidSplit);
-
-        let authority = ctx.accounts.trade.to_account_info();
-        let vault = ctx.accounts.vault.to_account_info();
-        let mint = ctx.accounts.mint.to_account_info();
-        let token_program = ctx.accounts.token_program.to_account_info();
-        let decimals = ctx.accounts.mint.decimals;
-
-        let trade = &mut ctx.accounts.trade;
-        require!(
-            trade.status == TradeStatus::Funded,
-            TradesureError::InvalidTradeStatus
-        );
-        let i = milestone_index(trade, index)?;
-        require!(
-            trade.milestones[i].status == MilestoneStatus::Disputed,
-            TradesureError::InvalidMilestoneStatus
-        );
-
-        let amount = trade.milestones[i].amount;
-        let to_seller = u64::try_from(
-            (amount as u128)
-                .checked_mul(seller_bps as u128)
-                .ok_or(TradesureError::MathOverflow)?
-                .checked_div(BPS_DENOMINATOR as u128)
-                .ok_or(TradesureError::MathOverflow)?,
-        )
-        .map_err(|_| TradesureError::MathOverflow)?;
-        let to_buyer = amount
-            .checked_sub(to_seller)
-            .ok_or(TradesureError::MathOverflow)?;
-
-        let seller = trade.seller;
-        let trade_id_bytes = trade.trade_id.to_le_bytes();
-        let bump = [trade.bump];
-        let seeds: &[&[&[u8]]] = &[&[
-            b"trade",
-            seller.as_ref(),
-            trade_id_bytes.as_ref(),
-            bump.as_ref(),
-        ]];
-        let trade_key = trade.key();
-
-        pay_from_vault(
-            vault.clone(),
-            mint.clone(),
-            ctx.accounts.seller_token.to_account_info(),
-            authority.clone(),
-            token_program.clone(),
-            to_seller,
-            decimals,
-            seeds,
-        )?;
-        pay_from_vault(
-            vault,
-            mint,
-            ctx.accounts.buyer_token.to_account_info(),
-            authority,
-            token_program,
-            to_buyer,
-            decimals,
-            seeds,
-        )?;
-
-        trade.milestones[i].status = MilestoneStatus::Resolved;
-        trade.milestones[i].seller_bps = seller_bps;
-        note_on_time(&trade.milestones[i], &mut ctx.accounts.seller_stats)?;
-        if to_seller > 0 {
-            incr_u32(&mut ctx.accounts.seller_stats.milestones_released)?;
-            incr_u64(&mut ctx.accounts.seller_stats.volume_released, to_seller)?;
-        }
-
-        emit!(DisputeResolved {
-            trade: trade_key,
-            index,
-            seller_bps,
-            to_seller,
-            to_buyer,
-            timestamp: now,
-        });
-        maybe_complete(trade, &mut ctx.accounts.seller_stats, now)
-    }
-
     // --------------------------------------------------- two-step mutual cancel
 
     pub fn request_cancel(ctx: Context<RequestCancel>) -> Result<()> {
@@ -721,21 +596,13 @@ fn milestone_index(trade: &Trade, index: u8) -> Result<usize> {
 }
 
 fn is_settled(status: &MilestoneStatus) -> bool {
-    matches!(
-        status,
-        MilestoneStatus::Released | MilestoneStatus::Refunded | MilestoneStatus::Resolved
-    )
+    matches!(status, MilestoneStatus::Released | MilestoneStatus::Refunded)
 }
 
-/// Cancellation is allowed when no milestone is `Delivered` or `Disputed`;
+/// Cancellation is allowed when no milestone is `Delivered`;
 /// already settled milestones are left alone and only pending ones are refunded.
 fn no_active_milestones(trade: &Trade) -> bool {
-    (0..trade.milestone_count as usize).all(|i| {
-        !matches!(
-            trade.milestones[i].status,
-            MilestoneStatus::Delivered | MilestoneStatus::Disputed
-        )
-    })
+    (0..trade.milestone_count as usize).all(|i| trade.milestones[i].status != MilestoneStatus::Delivered)
 }
 
 fn incr_u32(value: &mut u32) -> Result<()> {
@@ -898,10 +765,8 @@ pub enum TradeStatus {
 pub enum MilestoneStatus {
     Pending,
     Delivered,
-    Disputed,
     Released,
     Refunded,
-    Resolved,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, InitSpace)]
@@ -919,7 +784,6 @@ pub struct Milestone {
     pub delivered_at: i64,
     pub review_deadline: i64,
     pub evidence_hash: [u8; 32],
-    pub seller_bps: u16,
     /// Fixed 32-byte, zero-padded UTF-8 label from the client (`labelToBytes`).
     pub label: [u8; 32],
 }
@@ -929,7 +793,6 @@ pub struct Milestone {
 pub struct Trade {
     pub seller: Pubkey,
     pub buyer: Pubkey,
-    pub arbitrator: Pubkey,
     pub mint: Pubkey,
     pub trade_id: u64,
     #[max_len(64)]
@@ -955,7 +818,6 @@ pub struct SellerStats {
     pub milestones_released: u32,
     pub milestones_on_time: u32,
     pub refunds: u32,
-    pub disputes: u32,
     pub volume_released: u64,
     pub bump: u8,
 }
@@ -1012,23 +874,6 @@ pub struct MilestoneRefunded {
 }
 
 #[event]
-pub struct DisputeRaised {
-    pub trade: Pubkey,
-    pub index: u8,
-    pub timestamp: i64,
-}
-
-#[event]
-pub struct DisputeResolved {
-    pub trade: Pubkey,
-    pub index: u8,
-    pub seller_bps: u16,
-    pub to_seller: u64,
-    pub to_buyer: u64,
-    pub timestamp: i64,
-}
-
-#[event]
 pub struct CancelRequested {
     pub trade: Pubkey,
     pub by: Pubkey,
@@ -1054,7 +899,7 @@ pub enum TradesureError {
     InvalidDeadline,
     #[msg("Review window must be at least 60 seconds")]
     ReviewWindowTooShort,
-    #[msg("Buyer, seller and arbitrator must all be different wallets")]
+    #[msg("Buyer and seller must be different wallets")]
     InvalidParties,
     #[msg("Title is longer than 64 bytes")]
     TitleTooLong,
@@ -1076,8 +921,6 @@ pub enum TradesureError {
     ReviewWindowClosed,
     #[msg("This wallet is not allowed to perform this action")]
     Unauthorized,
-    #[msg("Seller share must be between 0 and 10000 basis points")]
-    InvalidSplit,
     #[msg("Token account mint does not match the trade's mint")]
     WrongMint,
     #[msg("Arithmetic overflow")]
@@ -1097,8 +940,6 @@ pub struct CreateTrade<'info> {
     pub seller: Signer<'info>,
     /// CHECK: only the pubkey is stored; no data is read from this account.
     pub buyer: UncheckedAccount<'info>,
-    /// CHECK: only the pubkey is stored; no data is read from this account.
-    pub arbitrator: UncheckedAccount<'info>,
     #[account(constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized)]
     pub mint: InterfaceAccount<'info, Mint>,
     #[account(
@@ -1312,70 +1153,6 @@ pub struct RefundAfterDeadline<'info> {
     #[account(
         mut,
         constraint = buyer_token.owner == buyer.key() @ TradesureError::Unauthorized,
-        constraint = buyer_token.mint == trade.mint @ TradesureError::WrongMint,
-        constraint = buyer_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
-    )]
-    pub buyer_token: InterfaceAccount<'info, TokenAccount>,
-    pub token_program: Interface<'info, TokenInterface>,
-}
-
-#[derive(Accounts)]
-pub struct RaiseDispute<'info> {
-    pub buyer: Signer<'info>,
-    #[account(
-        mut,
-        has_one = buyer,
-        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
-        bump = trade.bump
-    )]
-    pub trade: Account<'info, Trade>,
-    #[account(
-        mut,
-        seeds = [b"stats", trade.seller.as_ref()],
-        bump = seller_stats.bump
-    )]
-    pub seller_stats: Account<'info, SellerStats>,
-}
-
-#[derive(Accounts)]
-pub struct ResolveDispute<'info> {
-    #[account(mut)]
-    pub arbitrator: Signer<'info>,
-    #[account(
-        mut,
-        has_one = arbitrator,
-        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
-        bump = trade.bump
-    )]
-    pub trade: Account<'info, Trade>,
-    #[account(
-        mut,
-        seeds = [b"stats", trade.seller.as_ref()],
-        bump = seller_stats.bump
-    )]
-    pub seller_stats: Account<'info, SellerStats>,
-    #[account(
-        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
-        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
-    )]
-    pub mint: InterfaceAccount<'info, Mint>,
-    #[account(
-        mut,
-        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
-        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
-        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
-    )]
-    pub vault: InterfaceAccount<'info, TokenAccount>,
-    #[account(
-        mut,
-        constraint = seller_token.owner == trade.seller @ TradesureError::Unauthorized,
-        constraint = seller_token.mint == trade.mint @ TradesureError::WrongMint,
-        constraint = seller_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
-    )]
-    pub seller_token: InterfaceAccount<'info, TokenAccount>,
-    #[account(
-        mut,
-        constraint = buyer_token.owner == trade.buyer @ TradesureError::Unauthorized,
         constraint = buyer_token.mint == trade.mint @ TradesureError::WrongMint,
         constraint = buyer_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
     )]

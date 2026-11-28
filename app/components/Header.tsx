@@ -13,19 +13,24 @@ export function Header() {
   const { connected } = useWallet();
   const nav = connected ? APP_NAV : PRODUCT_NAV;
 
+  const banner = IS_PLACEHOLDER_PROGRAM ? (
+    <div className="border-b border-marigold/25 bg-marigold-100 px-4 py-1.5 text-center text-[11px] font-medium leading-relaxed text-[#7a4f08] sm:text-xs">
+      <span className="font-semibold">Preview build.</span> Program not connected yet — set <code className="rounded bg-white/50 px-1 py-0.5 font-mono text-[0.9em]">NEXT_PUBLIC_PROGRAM_ID</code> from the backend team. Drafting works; signing will fail.
+    </div>
+  ) : null;
+
+  // Connected users get the sidebar + topbar from AppFrame instead of this header.
+  if (connected) return banner;
+
   return (
     <>
-      {IS_PLACEHOLDER_PROGRAM && (
-        <div className="border-b border-marigold/25 bg-marigold-100 px-4 py-1.5 text-center text-[11px] font-medium leading-relaxed text-[#7a4f08] sm:text-xs">
-          <span className="font-semibold">Preview build.</span> Program not connected yet — set <code className="rounded bg-white/50 px-1 py-0.5 font-mono text-[0.9em]">NEXT_PUBLIC_PROGRAM_ID</code> from the backend team. Drafting works; signing will fail.
-        </div>
-      )}
+      {banner}
       <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[4.25rem] max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <BrandLink />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
             {nav.map((n) => {
-              const active = connected && path?.startsWith(n.href);
+              const active = n.href.startsWith("/#") ? false : path?.startsWith(n.href);
               return (
                 <Link
                   key={n.href}
@@ -46,20 +51,12 @@ export function Header() {
             <ConnectWalletButton />
           </div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto border-t border-line/60 px-3 pb-2 pt-1.5 md:hidden" aria-label="Mobile navigation">
-          {nav.map((n) => {
-            const active = connected && path?.startsWith(n.href);
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                aria-current={active ? "page" : undefined}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${active ? "bg-forest-100 text-forest" : "text-muted"}`}
-              >
-                {n.label}
-              </Link>
-            );
-          })}
+        <nav className="no-scrollbar flex gap-1 overflow-x-auto border-t border-line/60 px-3 pb-2 pt-1.5 md:hidden" aria-label="Mobile navigation">
+          {nav.map((n) => (
+            <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium text-muted">
+              {n.label}
+            </Link>
+          ))}
         </nav>
       </header>
     </>

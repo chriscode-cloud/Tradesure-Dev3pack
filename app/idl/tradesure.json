@@ -4,7 +4,7 @@
     "name": "tradesure",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "TradeSure USDC milestone escrow \u2014 deployed Anchor program IDL"
+    "description": "TradeSure USDC milestone escrow — deployed Anchor program IDL"
   },
   "instructions": [
     {
@@ -27,9 +27,6 @@
         },
         {
           "name": "buyer"
-        },
-        {
-          "name": "arbitrator"
         },
         {
           "name": "mint"
@@ -342,95 +339,6 @@
       ]
     },
     {
-      "name": "raise_dispute",
-      "discriminator": [
-        41,
-        243,
-        1,
-        51,
-        150,
-        95,
-        246,
-        73
-      ],
-      "accounts": [
-        {
-          "name": "buyer",
-          "signer": true
-        },
-        {
-          "name": "trade",
-          "writable": true
-        },
-        {
-          "name": "seller_stats",
-          "writable": true
-        }
-      ],
-      "args": [
-        {
-          "name": "index",
-          "type": "u8"
-        }
-      ]
-    },
-    {
-      "name": "resolve_dispute",
-      "discriminator": [
-        231,
-        6,
-        202,
-        6,
-        96,
-        103,
-        12,
-        230
-      ],
-      "accounts": [
-        {
-          "name": "arbitrator",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "trade",
-          "writable": true
-        },
-        {
-          "name": "seller_stats",
-          "writable": true
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "vault",
-          "writable": true
-        },
-        {
-          "name": "seller_token",
-          "writable": true
-        },
-        {
-          "name": "buyer_token",
-          "writable": true
-        },
-        {
-          "name": "token_program"
-        }
-      ],
-      "args": [
-        {
-          "name": "index",
-          "type": "u8"
-        },
-        {
-          "name": "seller_bps",
-          "type": "u16"
-        }
-      ]
-    },
-    {
       "name": "request_cancel",
       "discriminator": [
         244,
@@ -689,32 +597,6 @@
       ]
     },
     {
-      "name": "DisputeRaised",
-      "discriminator": [
-        246,
-        167,
-        109,
-        37,
-        142,
-        45,
-        38,
-        176
-      ]
-    },
-    {
-      "name": "DisputeResolved",
-      "discriminator": [
-        121,
-        64,
-        249,
-        153,
-        139,
-        128,
-        236,
-        187
-      ]
-    },
-    {
       "name": "CancelRequested",
       "discriminator": [
         178,
@@ -765,7 +647,7 @@
     {
       "code": 6004,
       "name": "InvalidParties",
-      "msg": "Buyer, seller and arbitrator must all be different wallets"
+      "msg": "Buyer and seller must be different wallets"
     },
     {
       "code": 6005,
@@ -819,26 +701,21 @@
     },
     {
       "code": 6015,
-      "name": "InvalidSplit",
-      "msg": "Seller share must be between 0 and 10000 basis points"
-    },
-    {
-      "code": 6016,
       "name": "WrongMint",
       "msg": "Token account mint does not match the trade's mint"
     },
     {
-      "code": 6017,
+      "code": 6016,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow"
     },
     {
-      "code": 6018,
+      "code": 6017,
       "name": "CancelNotRequested",
       "msg": "The other party has not requested a cancellation"
     },
     {
-      "code": 6019,
+      "code": 6018,
       "name": "VaultNotEmpty",
       "msg": "The vault still holds funds"
     }
@@ -876,16 +753,10 @@
             "name": "Delivered"
           },
           {
-            "name": "Disputed"
-          },
-          {
             "name": "Released"
           },
           {
             "name": "Refunded"
-          },
-          {
-            "name": "Resolved"
           }
         ]
       }
@@ -954,10 +825,6 @@
             }
           },
           {
-            "name": "seller_bps",
-            "type": "u16"
-          },
-          {
             "name": "label",
             "type": {
               "array": [
@@ -980,10 +847,6 @@
           },
           {
             "name": "buyer",
-            "type": "pubkey"
-          },
-          {
-            "name": "arbitrator",
             "type": "pubkey"
           },
           {
@@ -1077,10 +940,6 @@
           },
           {
             "name": "refunds",
-            "type": "u32"
-          },
-          {
-            "name": "disputes",
             "type": "u32"
           },
           {
@@ -1238,58 +1097,6 @@
           },
           {
             "name": "amount",
-            "type": "u64"
-          },
-          {
-            "name": "timestamp",
-            "type": "i64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "DisputeRaised",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "trade",
-            "type": "pubkey"
-          },
-          {
-            "name": "index",
-            "type": "u8"
-          },
-          {
-            "name": "timestamp",
-            "type": "i64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "DisputeResolved",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "trade",
-            "type": "pubkey"
-          },
-          {
-            "name": "index",
-            "type": "u8"
-          },
-          {
-            "name": "seller_bps",
-            "type": "u16"
-          },
-          {
-            "name": "to_seller",
-            "type": "u64"
-          },
-          {
-            "name": "to_buyer",
             "type": "u64"
           },
           {

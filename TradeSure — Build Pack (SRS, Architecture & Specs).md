@@ -13,7 +13,7 @@ TradeSure is a USDC escrow app for small businesses on Solana: a seller turns a 
 - A custom Anchor program on Solana devnet holding USDC in escrow per trade
 - One to three milestones per trade, each with its own amount and deadline
 - Enforced deadlines: auto-release to the seller and auto-refund to the buyer
-- A simple dispute flow with an arbitrator both parties see before funding
+- Clear time rules: automatic release and refund, plus mutual cancellation
 - A web app with wallet connect, a shareable payment link and a trade timeline
 - An AI assistant that turns a chat, invoice or sentence into a draft agreement with flags
 - A seller profile built from onchain trade history
@@ -21,7 +21,7 @@ TradeSure is a USDC escrow app for small businesses on Solana: a seller turns a 
 **Out of scope (MVP)**
 
 - Fiat on/off-ramps and mobile money (shown as roadmap only)
-- Legal-grade dispute resolution, KYC, multi-currency, mobile apps
+- Legal-grade agreements, KYC, multi-currency, mobile apps
 - Mainnet deployment with real funds
 
 **Glossary**
@@ -32,8 +32,7 @@ TradeSure is a USDC escrow app for small businesses on Solana: a seller turns a 
 | Milestone | A portion of the trade amount, released on delivery and approval |
 | Escrow vault | A USDC token account owned by the program, not by any person |
 | PDA | Program Derived Address: an account address the program controls |
-| Review window | Time the buyer has to approve or dispute after delivery |
-| Arbitrator | A wallet named at creation that can settle a disputed milestone |
+| Review window | Time the buyer has to approve a delivery before auto-release |
 | Auto-release | Seller claims a delivered milestone after the review window passes |
 | Auto-refund | Buyer reclaims a milestone the seller did not deliver by its deadline |
 | IDL | Interface file Anchor generates; the frontend's contract with the program |
@@ -47,7 +46,7 @@ TradeSure is a USDC escrow app for small businesses on Solana: a seller turns a 
 
 ## 2. Software Requirements Specification (SRS)
 
-The MVP must let a seller and buyer complete, time out, refund or dispute a milestone trade on devnet, with every money movement enforced by the program.
+The MVP must let a seller and buyer complete, time out or refund a milestone trade on devnet, with every money movement enforced by the program.
 
 ### 2.1 Users
 
@@ -55,7 +54,6 @@ The MVP must let a seller and buyer complete, time out, refund or dispute a mile
 | --- | --- | --- |
 | Seller | Freelancer, supplier, vendor | Create trades, get paid on time, build a track record |
 | Buyer | Business or individual client | Pay only for delivered work, get refunds if not delivered |
-| Arbitrator | Wallet both sides agree on (MVP: TradeSure team wallet) | Settle disputed milestones |
 | Viewer | Lender, partner, new client | Check a seller's verified trade history |
 
 ### 2.2 Functional requirements
@@ -65,7 +63,7 @@ Priority: **M** = must have for the demo, **S** = should have, **C** = could hav
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FR-01 | Users connect a Solana wallet (Phantom, Solflare) on devnet | M |
-| FR-02 | Seller creates a trade: buyer wallet, title, 1–3 milestones (amount, delivery deadline), review window, arbitrator | M |
+| FR-02 | Seller creates a trade: buyer wallet, title, 1–3 milestones (amount, delivery deadline), review window | M |
 | FR-03 | System generates a shareable payment link per trade (`/pay/<tradePDA>`) | M |
 | FR-04 | Buyer views full terms and funds the whole trade in USDC in one transaction | M |
 | FR-05 | Funds move into a program-owned vault; no person can withdraw except by program rules | M |
@@ -110,7 +108,7 @@ Priority: **M** = must have for the demo, **S** = should have, **C** = could hav
 
 - Buyer and seller both have a Solana wallet with a little devnet SOL for fees
 - The buyer funds the full trade upfront; milestones release it in parts
-- The arbitrator is trusted by both parties and is shown before funding
+- Buyer and seller are identified by wallet addresses before funding
 - For the demo, review windows can be as short as 60 seconds
 
 ## 3. System architecture
@@ -125,7 +123,7 @@ The app and AI agent only prepare transactions; every one is signed in the user'
 
 | Component | Tech | Responsibility |
 | --- | --- | --- |
-| Solana program | Rust, Anchor, anchor-spl | Escrow rules, vault, milestones, deadlines, disputes, stats |
+| Solana program | Rust, Anchor, anchor-spl | Escrow rules, vault, milestones, deadlines, stats |
 | Web app | Next.js, TypeScript, Tailwind | All pages; reads chain state; builds transactions |
 | Wallet | Phantom, Solflare via wallet-adapter | Signs every transaction; holds the user's keys |
 | AI agent | Next.js API route + LLM with tool calling, Zod | Draft trades, flags, unsigned transaction |
@@ -156,7 +154,7 @@ tradesure/
 │  └─ instructions/       # one file per instruction
 ├─ tests/tradesure.ts      # anchor test suite (T-01 to T-15)
 ├─ app/                    # Next.js frontend
-│  ├─ app/(routes)         # /, /new, /pay/[trade], /trade/[trade], /profile/[wallet], /arbitrate
+│  ├─ app/(routes)         # /, /new, /pay/[trade], /trade/[trade], /profile/[wallet], /dashboard
 │  ├─ app/api/agent/       # AI agent route
 │  ├─ lib/program.ts       # Anchor client, PDA helpers
 │  └─ idl/tradesure.json   # copied from target/idl after each build
@@ -187,7 +185,6 @@ pub const MAX_URI_LEN: usize = 100;
 pub struct Trade {
     pub seller: Pubkey,
     pub buyer: Pubkey,
-    pub arbitrator: Pubkey,
     pub mint: Pubkey,
     pub trade_id: u64,
     #[max_len(64)]
@@ -210,7 +207,6 @@ pub struct Milestone {
     pub delivered_at: i64,
     pub review_deadline: i64,       // delivered_at + review_window
     pub evidence_hash: [u8; 32],    // SHA-256 of the delivered file
-    pub seller_bps: u16,            // set by arbitrator; 10000 = all to seller
 }
 // evidence_uri is emitted in the DeliverySubmitted event, not stored, to keep the account small
 
@@ -223,43 +219,40 @@ pub struct SellerStats {
     pub milestones_released: u32,
     pub milestones_on_time: u32,
     pub refunds: u32,
-    pub disputes: u32,
     pub volume_released: u64,
     pub bump: u8,
 }
 
 pub enum TradeStatus { Created, Funded, Completed, Cancelled }
-pub enum MilestoneStatus { Pending, Delivered, Disputed, Released, Refunded, Resolved }
+pub enum MilestoneStatus { Pending, Delivered, Released, Refunded }
 ```
 
-A milestone is **settled** when it is `Released`, `Refunded` or `Resolved`. When every milestone is settled, the trade becomes `Completed`.
+A milestone is **settled** when it is `Released` or `Refunded`. When every milestone is settled, the trade becomes `Completed`.
 
 ### 4.2 Instructions
 
 | # | Instruction | Signer | Requires | Effect |
 | --- | --- | --- | --- | --- |
-| 1 | `create_trade(trade_id, title, milestones, review_window)` | Seller | 1–3 milestones; amounts > 0; deadlines in the future and ascending; window ≥ 60 s; buyer, seller, arbitrator all different | Creates `Trade` (status `Created`) and `SellerStats` if missing |
+| 1 | `create_trade(trade_id, title, milestones, review_window)` | Seller | 1–3 milestones; amounts > 0; deadlines in the future and ascending; window ≥ 60 s; buyer and seller are different wallets | Creates `Trade` (status `Created`) and `SellerStats` if missing |
 | 2 | `fund_trade()` | Buyer | Status `Created`; now < first deadline; buyer holds ≥ total | Moves total USDC buyer → vault; status `Funded` |
 | 3 | `cancel_trade()` | Seller | Status `Created` | Status `Cancelled`; closes `Trade`, rent to seller |
 | 4 | `submit_delivery(index, evidence_hash, evidence_uri)` | Seller | Trade `Funded`; milestone `Pending`; now ≤ deadline | Milestone `Delivered`; sets `review_deadline` |
 | 5 | `approve_milestone(index)` | Buyer | Milestone `Delivered` | Vault → seller (amount); milestone `Released` |
 | 6 | `claim_after_timeout(index)` | Seller | Milestone `Delivered`; now > `review_deadline` | Vault → seller (amount); milestone `Released` |
 | 7 | `refund_after_deadline(index)` | Buyer | Trade `Funded`; milestone `Pending`; now > deadline | Vault → buyer (amount); milestone `Refunded` |
-| 8 | `raise_dispute(index)` | Buyer | Milestone `Delivered`; now ≤ `review_deadline` | Milestone `Disputed` (funds frozen) |
-| 9 | `resolve_dispute(index, seller_bps)` | Arbitrator | Milestone `Disputed`; `seller_bps` ≤ 10000 | Splits amount seller/buyer; milestone `Resolved` |
-| 10 | `mutual_cancel()` (S) | Seller **and** buyer | Trade `Funded`; no milestone `Delivered` or `Disputed` | Refunds every `Pending` milestone to buyer |
-| 11 | `close_trade()` (C) | Seller | Trade `Completed`; vault balance 0 | Closes vault and `Trade`; rent to seller |
+| 8 | `mutual_cancel()` (S) | Seller **and** buyer | Trade `Funded`; no milestone `Delivered` | Refunds every `Pending` milestone to buyer |
+| 9 | `close_trade()` (C) | Seller | Trade `Completed`; vault balance 0 | Closes vault and `Trade`; rent to seller |
 
-After instructions 5, 6, 7, 9 and 10 the program checks whether all milestones are settled and, if so, sets `Completed` and increments `trades_completed`.
+After instructions 5, 6, 7 and 8 the program checks whether all milestones are settled and, if so, sets `Completed` and increments `trades_completed`.
 
-**Payout maths for a dispute:** `to_seller = amount × seller_bps / 10000` (integer, rounded down) and `to_buyer = amount − to_seller`, so no base unit is ever lost.
+**Payout maths:** each released part pays its full amount to the seller; a refund returns the full amount to the buyer, so no base unit is ever lost.
 
-**Stats updates:** `milestones_released` and `volume_released` on 5, 6 and the seller share of 9; `milestones_on_time` when `delivered_at ≤ deadline` (always true by rule 4); `refunds` on 7; `disputes` on 8.
+**Stats updates:** `milestones_released` and `volume_released` on 5 and 6; `milestones_on_time` when `delivered_at ≤ deadline` (always true by rule 4); `refunds` on 7 and 8.
 
 ### 4.3 Time rules (no gaps, no overlaps)
 
 - Delivery: allowed while `now ≤ deadline`; refund only when `now > deadline`
-- Review: dispute only while `now ≤ review_deadline`; seller claim only when `now > review_deadline`
+- Review: buyer approval is allowed while `now ≤ review_deadline`; seller claim only when `now > review_deadline`
 - Buyer approval is allowed at any time while `Delivered`
 - Time always comes from `Clock::get()?.unix_timestamp`, never from an argument
 
@@ -271,28 +264,27 @@ After instructions 5, 6, 7, 9 and 10 the program checks whether all milestones a
 | `InvalidAmount` | A milestone amount is 0, or the total overflows |
 | `InvalidDeadline` | Deadline in the past or not ascending |
 | `ReviewWindowTooShort` | Window under 60 s |
-| `InvalidParties` | Buyer, seller and arbitrator not all different |
+| `InvalidParties` | Buyer and seller are the same wallet |
 | `TitleTooLong` / `UriTooLong` | Over 64 / 100 bytes |
 | `InvalidTradeStatus` | Action not allowed in the trade's current status |
 | `InvalidMilestoneStatus` | Action not allowed in the milestone's current status |
 | `MilestoneOutOfRange` | Index ≥ `milestone_count` |
 | `DeadlinePassed` / `DeadlineNotReached` | Delivery too late / refund too early |
-| `ReviewWindowOpen` / `ReviewWindowClosed` | Claim too early / dispute too late |
+| `ReviewWindowOpen` | Claim too early |
 | `Unauthorized` | Signer is not the required party |
-| `InvalidSplit` | `seller_bps` > 10000 |
 | `WrongMint` | Token account mint is not the trade's mint |
 | `MathOverflow` | Checked arithmetic failed |
 
 ### 4.5 Events
 
-`TradeCreated`, `TradeFunded`, `TradeCancelled`, `DeliverySubmitted { index, evidence_hash, evidence_uri }`, `MilestoneReleased { index, amount, by_timeout }`, `MilestoneRefunded`, `DisputeRaised`, `DisputeResolved { index, seller_bps }`, `TradeCompleted`. Each carries the trade address and a timestamp; the frontend uses them for the timeline.
+`TradeCreated`, `TradeFunded`, `TradeCancelled`, `DeliverySubmitted { index, evidence_hash, evidence_uri }`, `MilestoneReleased { index, amount, by_timeout }`, `MilestoneRefunded`, `TradeCompleted`. Each carries the trade address and a timestamp; the frontend uses them for the timeline.
 
 ### 4.6 Implementation notes
 
 - Use `anchor-spl` `token_interface` and `transfer_checked`, so both SPL Token and Token-2022 mints work
 - Vault transfers sign with seeds `["trade", seller, trade_id, bump]`
 - Validate every token account: correct mint, correct owner (`seller`, `buyer`, or vault authority = trade PDA)
-- Use `has_one = buyer` / `has_one = seller` / `has_one = arbitrator` constraints where possible
+- Use `has_one = buyer` / `has_one = seller` constraints where possible
 - Use checked maths (`checked_add`, `checked_mul`) everywhere amounts are combined
 - `trade_id` = a client-generated random u64, so a seller can have many trades with no counter account
 
@@ -305,11 +297,10 @@ Six pages cover every actor, and the AI agent drafts trades and builds unsigned 
 | Route | User | What it does | Program calls |
 | --- | --- | --- | --- |
 | `/` | Anyone | Pitch, "Create a trade" button, connect wallet | — |
-| `/new` | Seller | AI assistant panel + trade form (buyer wallet, title, milestones, review window, arbitrator). Review screen before signing | `create_trade` |
-| `/pay/[trade]` | Buyer | Mobile-first terms page opened from WhatsApp: seller's profile badge, milestones, deadlines, arbitrator, "Fund escrow" | `fund_trade` |
-| `/trade/[trade]` | Seller, buyer | Status timeline, per-milestone actions shown only to the party allowed now, countdowns, Explorer links | 3–11 |
+| `/new` | Seller | AI assistant panel + trade form (buyer wallet, title, milestones, review window). Review screen before signing | `create_trade` |
+| `/pay/[trade]` | Buyer | Mobile-first terms page opened from WhatsApp: seller's profile badge, milestones, deadlines, "Fund escrow" | `fund_trade` |
+| `/trade/[trade]` | Seller, buyer | Status timeline, per-milestone actions shown only to the party allowed now, countdowns, Explorer links | 3–9 |
 | `/profile/[wallet]` | Anyone | Verified stats from `SellerStats` + list of completed trades | reads only |
-| `/arbitrate` | Arbitrator | List of disputed milestones with evidence links; split slider 0–100% | `resolve_dispute` |
 | `/dashboard` (S) | Seller, buyer | My trades, filtered by role and status | reads only |
 
 **Action buttons by state (trade page)**
@@ -318,10 +309,9 @@ Six pages cover every actor, and the AI agent drafts trades and builds unsigned 
 | --- | --- | --- |
 | `Pending`, before deadline | Submit delivery | Waiting (countdown to deadline) |
 | `Pending`, after deadline | Missed deadline | Reclaim funds |
-| `Delivered`, review open | Waiting (countdown) | Approve · Raise dispute |
+| `Delivered`, review open | Waiting (countdown) | Approve |
 | `Delivered`, review closed | Claim payment | Approve |
-| `Disputed` | Awaiting arbitrator | Awaiting arbitrator |
-| `Released` / `Refunded` / `Resolved` | Explorer link | Explorer link |
+| `Released` / `Refunded` | Explorer link | Explorer link |
 
 ### 5.2 Frontend tech
 
@@ -383,7 +373,7 @@ Six pages cover every actor, and the AI agent drafts trades and builds unsigned 
 
 **Flags it must catch:** date conflicts, amount ≠ quantity × unit price, missing deadline, missing amount, percentages that do not add to 100%, vague delivery terms ("when it's ready"), currency other than USDC mentioned.
 
-**Human in the loop:** the draft fills the form; the user edits any field; the review screen shows plain-language rules ("If you don't approve or dispute within 72 hours, the seller is paid automatically"); only then does the wallet ask to sign.
+**Human in the loop:** the draft fills the form; the user edits any field; the review screen shows plain-language rules ("If you don't approve within 72 hours, the seller is paid automatically"); only then does the wallet ask to sign.
 
 ## 6. Security and threat model
 
@@ -397,8 +387,7 @@ The main risks are a party taking funds out of turn, a fake account passed into 
 | Fake token account | Attacker passes their own account as the vault or seller account | Vault = ATA derived from trade PDA; check mint and owner on every token account |
 | Wrong mint | Buyer funds with a worthless token | Store `mint` at creation; `WrongMint` check on fund and payout |
 | Double payout | Seller claims the same milestone twice | Status moves to `Released` before returning; second call fails status check |
-| Arithmetic bugs | Split rounding or overflow | Checked maths; buyer share = amount − seller share |
-| Malicious arbitrator | Arbitrator sides with one party | Arbitrator shown before funding; can only act on `Disputed` milestones and only split, never redirect funds elsewhere |
+| Arithmetic bugs | Overflow | Checked maths on every amount computation |
 | Buyer stalls forever | Buyer never approves | Auto-release after review window |
 | Seller vanishes | Seller never delivers | Auto-refund after delivery deadline |
 | Evidence tampering | File changed after submission | SHA-256 hash stored onchain; page recomputes and shows match / no match |
@@ -407,7 +396,7 @@ The main risks are a party taking funds out of turn, a fake account passed into 
 | Leaked secrets | LLM key in frontend | Key only in server env vars; `.env` never committed |
 | Personal data onchain | Names or phones stored publicly | Only wallets, amounts, dates, hashes onchain (NFR-07) |
 
-**Honest limits to state in the pitch:** escrow cuts payment risk but cannot judge work quality on its own, and the MVP arbitrator is a trusted party. Roadmap: arbitrator marketplace or staked jurors.
+**Honest limits to state in the pitch:** escrow cuts payment risk but cannot judge work quality on its own; parties should agree on deliverables in writing. Roadmap: optional third-party mediation outside the escrow program.
 
 ## 7. Test plan, build plan and submission
 
@@ -423,10 +412,10 @@ The core loop (create → fund → deliver → approve) must pass on devnet by d
 | T-04 | No delivery, buyer refunds after deadline | Buyer gets milestone amount back |
 | T-05 | Buyer refunds before deadline | Fails `DeadlineNotReached` |
 | T-06 | Seller delivers after deadline | Fails `DeadlinePassed` |
-| T-07 | Buyer disputes inside window; arbitrator splits 70/30 | 70% seller, 30% buyer, nothing left over |
-| T-08 | Buyer disputes after window | Fails `ReviewWindowClosed` |
+| T-07 | Mutual cancel requested by one party, accepted by the other | Pending parts refunded; trade `Cancelled` |
+| T-08 | Buyer approves after the review window | Succeeds; milestone `Released` |
 | T-09 | Seller calls `approve_milestone` | Fails `Unauthorized` |
-| T-10 | Non-arbitrator calls `resolve_dispute` | Fails `Unauthorized` |
+| T-10 | Non-party requests cancellation | Fails `Unauthorized` |
 | T-11 | Fund with the wrong mint | Fails `WrongMint` |
 | T-12 | Approve the same milestone twice | Second call fails `InvalidMilestoneStatus` |
 | T-13 | Create with 0 or 4 milestones, zero amount, past deadline | Each fails with its error |
@@ -447,8 +436,8 @@ Tip: use a 60-second review window and short deadlines in tests, and LiteSVM or 
 | --- | --- | --- | --- |
 | 1–2 | Anchor setup; `Trade` + `SellerStats`; `create_trade`, `fund_trade`, vault | Next.js + wallet connect; create form; agree IDL together | IDL v0 agreed |
 | 3–5 | `submit_delivery`, `approve_milestone`; T-01, T-09, T-12; **devnet deploy** | Wire create, pay and trade pages to devnet | **One full trade on devnet** |
-| 6–8 | Timeouts, refunds, disputes, mutual cancel; T-02 to T-15 | Payment link + WhatsApp share; timeline; Explorer links; countdowns | **IDL frozen** |
-| 9–10 | Profile reads; arbitrator page support; help integrate | AI agent: extract, check, build tx; review screen | AI drafts a real trade |
+| 6–8 | Timeouts, refunds, mutual cancel; T-02 to T-15 | Payment link + WhatsApp share; timeline; Explorer links; countdowns | **IDL frozen** |
+| 9–10 | Profile reads; help integrate | AI agent: extract, check, build tx; review screen | AI drafts a real trade |
 | 11–12 | Bug fixes, final deploy | Mobile polish, empty and error states | Demo runs start to finish 3 times |
 | 13–14 | README: program ID, accounts, diagram | Demo video, slides, submission form | Submitted a day early |
 
@@ -462,7 +451,7 @@ Tip: use a 60-second review window and short deadlines in tests, and LiteSVM or 
 4. Buyer opens the link on a phone and funds the escrow; show it on Solana Explorer
 5. Seller submits delivery; buyer approves milestone 1; funds land
 6. Milestone 2: buyer goes silent; the 60-second window ends; seller claims automatically
-7. Seller profile updates: verified trades, volume, zero disputes
+7. Seller profile updates: verified trades, volume, settled parts
 8. Close: escrow today, a credit history for small businesses tomorrow
 
 ### 7.5 Submission checklist

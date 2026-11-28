@@ -6,11 +6,10 @@ export function roleOf(trade: Trade, wallet: PublicKey | null | undefined): Role
   if (!wallet) return "viewer";
   if (wallet.equals(trade.seller)) return "seller";
   if (wallet.equals(trade.buyer)) return "buyer";
-  if (wallet.equals(trade.arbitrator)) return "arbitrator";
   return "viewer";
 }
 
-export type MilestoneAction = "deliver" | "approve" | "dispute" | "claim" | "refund";
+export type MilestoneAction = "deliver" | "approve" | "claim" | "refund";
 
 export interface MilestoneView {
   /** Short line describing what is happening, for this viewer */
@@ -28,8 +27,7 @@ export interface MilestoneView {
 export function milestoneView(trade: Trade, m: Milestone, role: Role, now: number): MilestoneView {
   const funded = trade.status === "Funded";
   if (SETTLED.includes(m.status)) {
-    const headline =
-      m.status === "Released" ? "Paid to the seller" : m.status === "Refunded" ? "Refunded to the buyer" : `Settled: ${(m.sellerBps / 100).toFixed(0)}% to seller`;
+    const headline = m.status === "Released" ? "Paid to the seller" : "Refunded to the buyer";
     return { headline, actions: [] };
   }
   if (trade.status === "Created") return { headline: "Waiting for the buyer to fund the escrow", actions: [] };
@@ -55,10 +53,10 @@ export function milestoneView(trade: Trade, m: Milestone, role: Role, now: numbe
     const reviewOpen = now <= m.reviewDeadline;
     if (reviewOpen) {
       return {
-        headline: role === "buyer" ? "Check the delivery, then approve or raise a dispute" : "Delivered, waiting for the buyer's review",
+        headline: role === "buyer" ? "Check the delivery, then approve it" : "Delivered, waiting for the buyer's review",
         countdownTo: m.reviewDeadline,
         countdownLabel: role === "buyer" ? "Auto-pays seller in" : "Review ends in",
-        actions: role === "buyer" ? ["approve", "dispute"] : [],
+        actions: role === "buyer" ? ["approve"] : [],
       };
     }
     return {
@@ -67,15 +65,11 @@ export function milestoneView(trade: Trade, m: Milestone, role: Role, now: numbe
     };
   }
 
-  // Disputed
-  return {
-    headline: role === "arbitrator" ? "Awaiting your decision" : "Funds frozen, awaiting the arbitrator",
-    actions: [],
-  };
+  return { headline: "Waiting for the next step", actions: [] };
 }
 
 export function canRequestCancel(trade: Trade) {
-  return trade.status === "Funded" && trade.milestones.every((m) => m.status !== "Delivered" && m.status !== "Disputed");
+  return trade.status === "Funded" && trade.milestones.every((m) => m.status !== "Delivered");
 }
 
 export function plainRules(trade: Pick<Trade, "reviewWindow">): string[] {
@@ -83,9 +77,9 @@ export function plainRules(trade: Pick<Trade, "reviewWindow">): string[] {
   return [
     "Your USDC is held by the TradeSure program, not by the seller, not by us.",
     "Each part is paid to the seller only when you approve the delivery.",
-    `If you don't approve or dispute within ${window} of a delivery, the seller is paid automatically.`,
+    `If you don't approve within ${window} of a delivery, the seller is paid automatically.`,
     "If the seller misses a delivery deadline, you can take that part back.",
-    "If you disagree with a delivery, the arbitrator decides how to split that part.",
+    "Both parties can agree to cancel the trade before milestone deliveries are submitted.",
   ];
 }
 

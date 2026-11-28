@@ -1,9 +1,9 @@
 import type { PublicKey } from "@solana/web3.js";
 
 export type TradeStatus = "Created" | "Funded" | "Completed" | "Cancelled";
-export type MilestoneStatus = "Pending" | "Delivered" | "Disputed" | "Released" | "Refunded" | "Resolved";
+export type MilestoneStatus = "Pending" | "Delivered" | "Released" | "Refunded";
 
-export const SETTLED: MilestoneStatus[] = ["Released", "Refunded", "Resolved"];
+export const SETTLED: MilestoneStatus[] = ["Released", "Refunded"];
 
 export interface Milestone {
   index: number;
@@ -14,14 +14,12 @@ export interface Milestone {
   deliveredAt: number;
   reviewDeadline: number;
   evidenceHash: Uint8Array;
-  sellerBps: number;
 }
 
 export interface Trade {
   address: PublicKey;
   seller: PublicKey;
   buyer: PublicKey;
-  arbitrator: PublicKey;
   mint: PublicKey;
   tradeId: bigint;
   title: string;
@@ -42,11 +40,10 @@ export interface SellerStats {
   milestonesReleased: number;
   milestonesOnTime: number;
   refunds: number;
-  disputes: number;
   volumeReleased: bigint;
 }
 
-export type Role = "seller" | "buyer" | "arbitrator" | "viewer";
+export type Role = "seller" | "buyer" | "viewer";
 
 export interface TimelineEvent {
   name: string;

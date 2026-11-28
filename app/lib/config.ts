@@ -17,7 +17,6 @@ export const IS_PLACEHOLDER_PROGRAM =
   !process.env.NEXT_PUBLIC_PROGRAM_ID?.trim() ||
   PROGRAM_ID.toBase58() === PLACEHOLDER_PROGRAM_ID;
 export const USDC_MINT = safeKey(process.env.NEXT_PUBLIC_USDC_MINT, "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
-export const DEFAULT_ARBITRATOR = process.env.NEXT_PUBLIC_DEFAULT_ARBITRATOR || "";
 export const IPFS_GATEWAY = process.env.NEXT_PUBLIC_IPFS_GATEWAY || "https://gateway.pinata.cloud/ipfs/";
 
 export const USDC_DECIMALS = 6;

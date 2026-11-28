@@ -82,7 +82,7 @@ export interface MilestoneDraft {
 
 export async function buildCreateTrade(
   program: TradesureProgram,
-  args: { seller: PublicKey; buyer: PublicKey; arbitrator: PublicKey; mint: PublicKey; title: string; milestones: MilestoneDraft[]; reviewWindow: number },
+  args: { seller: PublicKey; buyer: PublicKey; mint: PublicKey; title: string; milestones: MilestoneDraft[]; reviewWindow: number },
 ) {
   const tradeId = randomTradeId();
   const trade = tradePda(args.seller, tradeId);
@@ -97,7 +97,6 @@ export async function buildCreateTrade(
     .accountsStrict({
       seller: args.seller,
       buyer: args.buyer,
-      arbitrator: args.arbitrator,
       mint: args.mint,
       trade,
       vault: vaultAddress(trade, args.mint, tokenProgram),
@@ -164,35 +163,6 @@ export async function buildRefund(program: TradesureProgram, trade: Trade, index
     .accountsStrict({ buyer: trade.buyer, trade: trade.address, sellerStats, mint: trade.mint, vault, buyerToken: buyer.ata, tokenProgram })
     .instruction();
   return [buyer.ix, ix];
-}
-
-export async function buildDispute(program: TradesureProgram, trade: Trade, index: number) {
-  return [
-    await program.methods
-      .raiseDispute(index)
-      .accountsStrict({ buyer: trade.buyer, trade: trade.address, sellerStats: statsPda(trade.seller) })
-      .instruction(),
-  ];
-}
-
-export async function buildResolve(program: TradesureProgram, trade: Trade, index: number, sellerBps: number) {
-  const { tokenProgram, vault, sellerStats } = await tradeAccounts(program, trade);
-  const seller = ataIx(trade.arbitrator, trade.seller, trade.mint, tokenProgram);
-  const buyer = ataIx(trade.arbitrator, trade.buyer, trade.mint, tokenProgram);
-  const ix = await program.methods
-    .resolveDispute(index, sellerBps)
-    .accountsStrict({
-      arbitrator: trade.arbitrator,
-      trade: trade.address,
-      sellerStats,
-      mint: trade.mint,
-      vault,
-      sellerToken: seller.ata,
-      buyerToken: buyer.ata,
-      tokenProgram,
-    })
-    .instruction();
-  return [seller.ix, buyer.ix, ix];
 }
 
 export async function buildRequestCancel(program: TradesureProgram, trade: Trade, party: PublicKey) {

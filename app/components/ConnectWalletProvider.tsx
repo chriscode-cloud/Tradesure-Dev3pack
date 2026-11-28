@@ -17,7 +17,16 @@ export function useConnectWallet() {
   return value;
 }
 
-const FEATURED = ["Phantom", "MetaMask", "Solflare", "Backpack", "Coinbase Wallet", "Trust Wallet"];
+const FEATURED = [
+  "Phantom",
+  "MetaMask",
+  "Solflare",
+  "Backpack",
+  "Coinbase Wallet",
+  "Trust Wallet",
+  "Torus",
+  "TokenPocket",
+];
 const isReady = (entry: Wallet) =>
   entry.readyState === WalletReadyState.Installed || entry.readyState === WalletReadyState.Loadable;
 
@@ -77,6 +86,7 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
   const attempted = useRef<WalletName | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const sorted = useMemo(() => {
     const rank = (entry: Wallet) => {
@@ -108,8 +118,24 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
     document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeModal();
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input, [tabindex]:not([tabindex="-1"])'),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
+    // Focus the dialog when it opens so keyboard users start inside it.
+    requestAnimationFrame(() => dialogRef.current?.focus());
     return () => {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
@@ -193,10 +219,12 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
             onClick={closeModal}
           >
             <div
+              ref={dialogRef}
               role="dialog"
               aria-modal="true"
               aria-labelledby="connect-wallet-title"
-              className="relative w-full max-w-[400px] overflow-hidden rounded-[10px] bg-[#10141f] text-white shadow-[0_8px_20px_rgba(0,0,0,0.6)]"
+              tabIndex={-1}
+              className="relative w-full max-w-[400px] overflow-hidden rounded-[10px] bg-[#10141f] text-white shadow-[0_8px_20px_rgba(0,0,0,0.6)] outline-none"
               onClick={(event) => event.stopPropagation()}
             >
               <button

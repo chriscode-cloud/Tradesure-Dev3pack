@@ -5,7 +5,7 @@ export const PRODUCT_NAV = [
 ] as const;
 
 export const APP_NAV = [
+  { href: "/", label: "Workspace" },
   { href: "/new", label: "New trade" },
   { href: "/dashboard", label: "My trades" },
-  { href: "/arbitrate", label: "Arbitrate" },
 ] as const;

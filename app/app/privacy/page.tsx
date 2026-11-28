@@ -11,7 +11,7 @@ export default function PrivacyPage() {
     <PageShell>
       <PageHeading title="Privacy" description="What TradeSure handles, what lives on Solana, and what you control. Last updated 28 November 2026." />
 
-      <div className="space-y-5">
+      <div className="max-w-3xl space-y-4">
         <Notice tone="info" title="The short version">
           TradeSure has no usernames or passwords. You stay in control of your wallet, and the trade terms live in a Solana program rather than a private database. Anything you write into a trade or upload as evidence can be public, so don&rsquo;t include information you wouldn&rsquo;t want a counterparty to see.
         </Notice>
@@ -20,7 +20,7 @@ export default function PrivacyPage() {
           <h2 className="font-display text-xl font-semibold">What we handle</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted">
             <li><span className="font-medium text-ink">Wallet information:</span> the public address you connect, which the app uses to show your trades and to request transaction signatures.</li>
-            <li><span className="font-medium text-ink">Trade details:</span> buyer, seller and arbitrator addresses, amounts, milestone descriptions, review windows and statuses. These are stored in Solana program accounts.</li>
+            <li><span className="font-medium text-ink">Trade details:</span> buyer and seller addresses, amounts, milestone descriptions, review windows and statuses. These are stored in Solana program accounts.</li>
             <li><span className="font-medium text-ink">Evidence:</span> files or links you submit for a milestone. Uploaded files are pinned to IPFS and identified by a content hash recorded on Solana.</li>
             <li><span className="font-medium text-ink">Draft text:</span> the chat, invoice or sentence you paste when creating a trade. If the AI assistant is enabled, it is sent to Anthropic to produce a draft; otherwise it is parsed in your browser.</li>
           </ul>

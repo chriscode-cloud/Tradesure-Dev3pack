@@ -1,8 +1,15 @@
 # TradeSure Anchor program
 
 One program, two accounts (`Trade`, `SellerStats`), one vault per trade (the
-associated token account of the Trade PDA), and 13 instructions. All token
+associated token account of the Trade PDA), and 11 instructions. All token
 accounts are `InterfaceAccount`s, so both SPL Token and Token-2022 mints work.
+There is no arbitrator and no dispute flow: delivered parts are either approved
+by the buyer or released automatically when the review window ends.
+
+> **Deployment required:** the on-chain program still running on devnet is the
+> old version with arbitrator accounts and `resolve_dispute`. The backend team
+> must rebuild and redeploy this program, then publish the matching IDL before
+> the app can use the new instruction set.
 
 ## Toolchain
 
@@ -14,6 +21,9 @@ against these crates. Build through the repo-local CLI if installed:
 export PATH="$HOME/.anchor029/bin:$HOME/.cargo/bin:$PATH"
 NO_DNA=1 anchor build
 ```
+
+`cargo check --workspace` works with any recent Rust toolchain and is a useful
+fast check when the Anchor CLI is unavailable.
 
 ## Build and deploy (devnet)
 
@@ -36,11 +46,11 @@ If you deploy with a different keypair, run `anchor keys sync` and rebuild.
 
 `app/idl/tradesure.json` keeps the hand-written IDL v0 shape that the frontend
 uses (explicit discriminators and `writable`/`signer` flags). Its `address` and
-`app/.env.local`'s `NEXT_PUBLIC_PROGRAM_ID` are both set to the program ID
-above, so the placeholder banner is gone. Do **not** overwrite it with
+`app/.env`'s `NEXT_PUBLIC_PROGRAM_ID` are both set to the program ID above, so
+the placeholder banner is gone. Do **not** overwrite it with
 `target/idl/tradesure.json` unless you also migrate the client to Anchor's
-generated IDL shape. The `mutual_cancel` instruction from the spec has also
-been added to the app IDL.
+generated IDL shape. The IDL mirrors the arbitrator-free Rust program:
+11 instructions, 8 events and errors 6000–6018.
 
 ## IDL compatibility notes (where the spec and `app/idl/tradesure.json` differ)
 
@@ -53,12 +63,12 @@ against it:
   error. The written spec instead describes a single `mutual_cancel`. Both are
   implemented: the two IDL instructions are the ones the app calls, and
   `mutual_cancel` is an additional atomic two-signer variant for spec parity.
-  Both the program and the app IDL now expose 13 instructions.
+  Both the program and the app IDL now expose 11 instructions.
 - **IDL-only fields**: `Trade.cancel_requested_by`, `Milestone.label` and
   `MilestoneInput.label` (`[u8; 32]`, zero-padded UTF-8 from the client's
   `labelToBytes`) are stored even though the spec's struct listing omits them.
-- **IDL-only errors/events**: `CancelNotRequested` (6018), `VaultNotEmpty`
-  (6019) and `CancelRequested` are implemented, in that exact code/event order.
+- **IDL-only errors/events**: `CancelNotRequested` (6017), `VaultNotEmpty`
+  (6018) and `CancelRequested` are implemented, in that exact code/event order.
 - **Cancel outcome**: `accept_cancel` / `mutual_cancel` refund every pending
   milestone, increment `refunds`, set status `Cancelled` and emit
   `TradeCancelled` (not `TradeCompleted`), matching the UI's "Trade cancelled
@@ -66,9 +76,12 @@ against it:
   settled" rule.
 - **On-time stat**: `submit_delivery` has no `seller_stats` account in the IDL,
   so `milestones_on_time` is incremented when a delivered milestone is released
-  or resolved (`delivered_at <= deadline`, always true by the delivery rule).
+  (`delivered_at <= deadline`, always true by the delivery rule).
 - **`evidence_uri`** is never stored on-chain; it is emitted only in
   `DeliverySubmitted`, as the spec requires and the IDL's event shape expects.
+- **No arbitrator/dispute state**: `Trade` has no `arbitrator` field,
+  `Milestone` has no `seller_bps`, `SellerStats` has no `disputes` counter, and
+  `raise_dispute` / `resolve_dispute` are not part of the program or IDL.
 
 Everything else (instruction names/argument order, account names/order/mutability,
 account struct field order, event field order, error names/order/codes and

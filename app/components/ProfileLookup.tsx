@@ -26,13 +26,13 @@ export function ProfileLookup() {
             setError(false);
           }}
           placeholder="Seller wallet address"
-          className={`h-11 min-w-0 flex-1 rounded-full border border-paper/15 bg-paper/10 px-4 font-mono text-sm text-paper outline-none transition placeholder:text-paper/50 focus:border-marigold focus:ring-2 focus:ring-marigold/40 ${error ? "border-red-300 ring-2 ring-red-300/60" : ""}`}
+          className={`h-11 min-w-0 flex-1 rounded-full border bg-paper/10 px-4 font-mono text-sm text-paper outline-none transition placeholder:text-paper/60 focus:ring-2 ${error ? "border-clay-100 ring-clay-100/40" : "border-paper/25 focus:border-paper/60 focus:ring-paper/20"}`}
           aria-label="Seller wallet address"
           aria-invalid={error}
         />
-        <button className="h-11 shrink-0 rounded-full bg-marigold px-5 text-sm font-semibold text-ink transition hover:brightness-105 active:translate-y-px">View</button>
+        <button className="h-11 shrink-0 rounded-full bg-paper px-5 text-sm font-semibold text-forest transition hover:bg-white active:translate-y-px">View</button>
       </div>
-      {error && <p className="mt-2 text-xs font-medium text-red-200">Enter a valid Solana wallet address.</p>}
+      {error && <p className="mt-2 text-xs font-medium text-clay-100">Enter a valid Solana wallet address.</p>}
     </form>
   );
 }

@@ -11,7 +11,7 @@ import type { Milestone, MilestoneStatus, SellerStats, Trade, TradeStatus } from
 export const IDL = { ...rawIdl, address: PROGRAM_ID.toBase58() } as unknown as Idl;
 
 /** Byte offsets inside the Trade account (after the 8-byte discriminator), used for memcmp filters. */
-export const TRADE_OFFSETS = { seller: 8, buyer: 40, arbitrator: 72 } as const;
+export const TRADE_OFFSETS = { seller: 8, buyer: 40 } as const;
 
 const readonlyWallet: AnchorWallet = {
   publicKey: PublicKey.default,
@@ -94,14 +94,12 @@ export function decodeTrade(address: PublicKey, raw: any): Trade {
     deliveredAt: num(m.deliveredAt),
     reviewDeadline: num(m.reviewDeadline),
     evidenceHash: Uint8Array.from(m.evidenceHash),
-    sellerBps: num(m.sellerBps),
   }));
   const cancelBy = raw.cancelRequestedBy as PublicKey;
   return {
     address,
     seller: raw.seller,
     buyer: raw.buyer,
-    arbitrator: raw.arbitrator,
     mint: raw.mint,
     tradeId: bn(raw.tradeId),
     title: raw.title,
@@ -124,7 +122,6 @@ export function decodeStats(raw: any): SellerStats {
     milestonesReleased: num(raw.milestonesReleased),
     milestonesOnTime: num(raw.milestonesOnTime),
     refunds: num(raw.refunds),
-    disputes: num(raw.disputes),
     volumeReleased: bn(raw.volumeReleased),
   };
 }
