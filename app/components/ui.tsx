@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { copyText } from "@/lib/clipboard";
 import { explorerAddress } from "@/lib/config";
 import { shortAddr } from "@/lib/format";
 import type { MilestoneStatus, TradeStatus } from "@/lib/types";
@@ -104,7 +105,7 @@ export function MilestoneBadge({ status }: { status: MilestoneStatus }) {
 }
 
 export function Address({ value, chars = 4, link = true, label }: { value: string; chars?: number; link?: boolean; label?: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   return (
     <span className="inline-flex items-center gap-1.5 font-mono text-[0.8125rem]">
       {label && <span className="font-sans text-xs text-muted">{label}</span>}
@@ -117,15 +118,16 @@ export function Address({ value, chars = 4, link = true, label }: { value: strin
       )}
       <button
         type="button"
-        onClick={() => {
-          navigator.clipboard?.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1200);
+        onClick={async () => {
+          const ok = await copyText(value);
+          setCopyState(ok ? "copied" : "failed");
+          setTimeout(() => setCopyState("idle"), 1400);
         }}
-        className="rounded px-1 font-sans text-xs text-muted transition hover:bg-paper-2 hover:text-ink"
+        className={`rounded px-1 font-sans text-xs transition hover:bg-paper-2 ${copyState === "copied" ? "text-forest" : copyState === "failed" ? "text-clay" : "text-muted hover:text-ink"}`}
         aria-label="Copy address"
+        title={copyState === "copied" ? "Copied" : copyState === "failed" ? "Couldn't copy — select and copy manually" : "Copy address"}
       >
-        {copied ? "✓" : "copy"}
+        {copyState === "copied" ? "✓" : copyState === "failed" ? "✗" : "copy"}
       </button>
     </span>
   );

@@ -1,30 +1,122 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { copyText } from "@/lib/clipboard";
+import { shortAddr } from "@/lib/format";
+import { ChevronRight, ExternalLink, Wallet } from "./Icons";
 import { useConnectWallet } from "./ConnectWalletProvider";
 
-const BaseWalletMultiButton = dynamic(() => import("@solana/wallet-adapter-react-ui").then((m) => m.BaseWalletMultiButton), {
-  ssr: false,
-  loading: () => <div className="h-10 w-36 rounded-full bg-forest/10" />,
-});
+/**
+ * Connected state uses our own popover instead of the adapter dropdown: the
+ * adapter always opens downwards, which puts the menu off-screen when the
+ * button sits at the bottom of the fixed sidebar.
+ */
+function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
+  const { publicKey, disconnect, wallet } = useWallet();
+  const [open, setOpen] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const root = useRef<HTMLDivElement | null>(null);
 
-const LABELS = {
-  "change-wallet": "Change wallet",
-  connecting: "Connecting...",
-  "copy-address": "Copy address",
-  copied: "Copied",
-  disconnect: "Disconnect",
-  "has-wallet": "CONNECT WALLET",
-  "no-wallet": "CONNECT WALLET",
-} as const;
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
-/** Header button. Disconnected opens the two-step flow; connected shows the wallet menu. */
-export function ConnectWalletButton() {
+  const address = publicKey?.toBase58() ?? "";
+
+  return (
+    <div ref={root} className="relative w-full">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-2.5 py-2 text-left transition hover:border-forest/40 focus-visible:ring-2 focus-visible:ring-forest/30"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest-100 text-forest">
+          <Wallet className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted">Connected</span>
+          <span className="block truncate font-mono text-xs text-ink">{shortAddr(address, 5)}</span>
+        </span>
+        <ChevronRight className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className={`absolute right-0 z-50 w-[15rem] overflow-hidden rounded-2xl border border-line bg-card p-1.5 shadow-lift ${
+            placement === "top" ? "bottom-full mb-2" : "top-full mt-2"
+          }`}
+        >
+          <div className="border-b border-line px-3 py-2.5">
+            <p className="text-[11px] font-semibold text-muted">{wallet?.adapter.name ?? "Wallet"}</p>
+            <p className="mt-0.5 break-all font-mono text-[11px] text-ink" title={address}>{address}</p>
+          </div>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={async () => {
+              const ok = await copyText(address);
+              setCopyState(ok ? "copied" : "failed");
+              setTimeout(() => setCopyState("idle"), 1600);
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition hover:bg-paper-2"
+          >
+            <Wallet className={`h-4 w-4 ${copyState === "failed" ? "text-clay" : "text-forest"}`} />
+            {copyState === "copied" ? "Address copied" : copyState === "failed" ? "Copy failed" : "Copy address"}
+          </button>
+
+          <Link
+            href={`/profile/${address}`}
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-paper-2"
+          >
+            <ExternalLink className="h-4 w-4 text-forest" />
+            View my profile
+          </Link>
+
+          <div className="my-1 border-t border-line" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              disconnect();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl bg-clay-100/60 px-3 py-2.5 text-left text-sm font-semibold text-clay transition hover:bg-clay-100"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Disconnect wallet
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Disconnected opens the two-step flow; connected shows a reliable account menu. */
+export function ConnectWalletButton({ placement = "bottom" }: { placement?: "top" | "bottom" }) {
   const { connected } = useWallet();
   const { open } = useConnectWallet();
 
-  if (connected) return <BaseWalletMultiButton labels={LABELS} />;
+  if (connected) return <AccountMenu placement={placement} />;
   return (
     <button type="button" className="wallet-adapter-button" onClick={open}>
       CONNECT WALLET

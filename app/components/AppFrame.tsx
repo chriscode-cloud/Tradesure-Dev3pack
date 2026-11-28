@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { BrandLink } from "@/components/Brand";
 import { ConnectWalletButton } from "@/components/ConnectWalletButton";
@@ -31,6 +32,16 @@ function labelFor(path: string | null) {
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const { connected, publicKey } = useWallet();
   const path = usePathname();
+  const router = useRouter();
+  const wasConnected = useRef(connected);
+
+  // Signing out returns you to the public homepage, whether the disconnect
+  // came from our menu or from the wallet app itself. Loading a page while
+  // already disconnected must not trigger a redirect.
+  useEffect(() => {
+    if (wasConnected.current && !connected) router.replace("/");
+    wasConnected.current = connected;
+  }, [connected, router]);
 
   if (!connected) return <>{children}</>;
 
@@ -84,7 +95,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Connected wallet</p>
             <p className="mt-1 font-mono text-xs text-ink">{shortAddr(address, 6)}</p>
             <div className="mt-2.5">
-              <ConnectWalletButton />
+              <ConnectWalletButton placement="top" />
             </div>
           </div>
           <div className="flex gap-3 px-2 text-[11px] font-medium text-muted">
@@ -110,8 +121,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <Link href={`/profile/${address}`} className="hidden h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-forest transition hover:border-forest/40 sm:inline-flex" aria-label="View your profile">
               <User className="h-4 w-4" />
             </Link>
-            <div className="lg:hidden">
-              <ConnectWalletButton />
+            <div className="w-36 lg:hidden sm:w-40">
+              <ConnectWalletButton placement="bottom" />
             </div>
           </div>
         </div>
