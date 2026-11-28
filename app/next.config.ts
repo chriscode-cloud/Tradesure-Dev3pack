@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  output: "standalone",
+  // The repo root has an empty lockfile from the build pack; trace from app/
+  // so the standalone server is self-contained for Docker.
+  outputFileTracingRoot: path.resolve(process.cwd()),
   async headers() {
     return [
       {
@@ -19,9 +24,22 @@ const nextConfig: NextConfig = {
     ];
   },
   webpack: (config, { isServer }) => {
+    // WalletConnect logs through pino but never uses its optional pretty printer.
+    config.resolve.fallback = { ...config.resolve.fallback, "pino-pretty": false };
+    config.ignoreWarnings = [
+      ...(config.ignoreWarnings ?? []),
+      { module: /node_modules[\\/].*[\\/]viem[\\/]node_modules[\\/]ox[\\/]/ },
+      { module: /node_modules[\\/]pino[\\/]lib[\\/]tools\.js/ },
+    ];
     if (!isServer) {
       // Solana libraries reference Node built-ins they never use in the browser.
-      config.resolve.fallback = { ...config.resolve.fallback, fs: false, os: false, path: false, crypto: false };
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        os: false,
+        path: false,
+        crypto: false,
+      };
     }
     return config;
   },

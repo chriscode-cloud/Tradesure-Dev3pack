@@ -102,3 +102,25 @@ Corrections to the spec, and why:
 The frontend prepends an idempotent "create associated token account" instruction for every payout destination, so the program can require that `seller_token` / `buyer_token` already exist instead of using `init_if_needed`.
 
 `Trade` field order matters: `seller` and `buyer` must stay the first two fields (byte offsets 8 and 40) because the dashboard filters on them. `UserProfile` field order matters too: `owner`, `name`, `bio`, `avatar`, `created_at`, `updated_at`, `bump`. The program has been redeployed and the matching IDL published on devnet, so profile saves confirm with the on-chain account layout shown here.
+
+## Deploy the public devnet demo
+
+The app ships as a Next.js standalone server and a multi-stage `Dockerfile`. `NEXT_PUBLIC_*` values are compiled into the browser bundle, so set them **at build time**; `AUTH_SECRET`, `AUTH_APP_URL` and `AUTH_ALLOWED_ORIGINS` are runtime secrets.
+
+```bash
+docker build \
+  --build-arg NEXT_PUBLIC_APP_URL=https://tradesure.example.com \
+  --build-arg NEXT_PUBLIC_RPC_URL=https://api.devnet.solana.com \
+  -t tradesure-app .
+
+docker run -p 3000:3000 \
+  -e AUTH_SECRET="$(openssl rand -hex 32)" \
+  -e AUTH_APP_URL=https://tradesure.example.com \
+  tradesure-app
+```
+
+Health check: `GET /api/health` returns `{ ok, cluster, program }`. Put the public HTTPS URL behind a TLS-terminating proxy; the container itself serves plain HTTP on port 3000.
+
+Run **one instance**. Sign-in challenges and session revocations are kept in process memory for this MVP; multiple replicas would need a shared Redis/DB store in `lib/auth/server.ts` and `lib/auth/rateLimit.ts`.
+
+CI (`.github/workflows/ci.yml`) runs `npm run typecheck`, `npm test` and `npm run build` for the web app, plus `cargo check` for the Anchor program. The program and IDL are already live on devnet; no redeploy is needed for web-only changes.
