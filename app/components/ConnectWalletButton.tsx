@@ -48,9 +48,9 @@ function AccountMenu({ placement }: { placement: "top" | "bottom" }) {
         aria-haspopup="menu"
         className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition focus-visible:ring-2 ${inDarkSidebar ? "border-white/10 bg-white/[0.06] hover:border-white/20 hover:bg-white/[0.1] focus-visible:ring-[#a8d779]/50" : "border-line bg-white shadow-sm hover:border-forest/30 hover:bg-forest-100/50 focus-visible:ring-forest/30"}`}
       >
-        <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${inDarkSidebar ? "bg-[#f5b68e]/15 text-[#f5b68e]" : "bg-forest-100 text-forest"}`}>
+        <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${inDarkSidebar ? "bg-marigold/15 text-marigold" : "bg-forest-100 text-forest"}`}>
           <Wallet className="h-4 w-4" />
-          <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 ${inDarkSidebar ? "border-[#24364e]" : "border-white"} bg-[#e98b61]`} />
+          <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 ${inDarkSidebar ? "border-forest" : "border-white"} bg-marigold`} />
         </span>
         <span className="min-w-0 flex-1">
           <span className={`block text-[10px] font-semibold uppercase tracking-wide ${inDarkSidebar ? "text-white/45" : "text-muted"}`}>Connected</span>

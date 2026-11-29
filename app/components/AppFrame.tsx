@@ -57,11 +57,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => (href === "/" ? path === "/" : path?.startsWith(href.split("/")[1] === "profile" ? "/profile" : href));
 
   return (
-    <div className="user-app min-h-dvh bg-[radial-gradient(ellipse_at_78%_0%,rgba(225,233,243,0.72),transparent_38%),var(--color-paper)] lg:pl-[17rem]">
+    <div className="min-h-dvh bg-[radial-gradient(ellipse_at_78%_0%,rgba(219,233,225,0.72),transparent_38%),var(--color-paper)] lg:pl-[17rem]">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[17rem] flex-col bg-[#24364e] px-5 py-6 text-white shadow-[12px_0_40px_-28px_rgba(20,37,59,0.55)] lg:flex">
-        <div className="px-1 text-white [&_span]:text-white">
-          <BrandLink className="text-white" />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[17rem] flex-col bg-forest px-5 py-6 text-paper shadow-[12px_0_40px_-28px_rgba(15,61,46,0.55)] lg:flex">
+        <div className="px-1 text-paper [&_span]:text-paper">
+          <BrandLink className="text-paper" />
         </div>
 
         <p className="mb-2 mt-10 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Workspace</p>
@@ -74,12 +74,12 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={`flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${
-                  active ? "bg-white/12 text-white shadow-inner shadow-white/5" : "text-white/65 hover:bg-white/[0.07] hover:text-white"
+                  active ? "bg-paper/12 text-paper shadow-inner shadow-paper/5" : "text-paper/65 hover:bg-paper/[0.07] hover:text-paper"
                 }`}
               >
                 <Icon className="h-[18px] w-[18px]" />
                 {label}
-                {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#f5b68e]" aria-hidden />}
+                {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-marigold" aria-hidden />}
               </Link>
             );
           })}
@@ -87,7 +87,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
         <div className="mt-auto space-y-3">
           <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#f5b68e]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-marigold">
               <Shield className="h-4 w-4" />
               Network
             </div>
@@ -108,7 +108,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Slim topbar */}
-      <div className="sticky top-0 z-40 border-b border-[#e6e9e4] bg-white/80 backdrop-blur-xl">
+      <div className="sticky top-0 z-40 border-b border-line/80 bg-card/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1240px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <span className="hidden font-medium text-muted sm:inline">TradeSure</span>

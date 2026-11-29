@@ -38,8 +38,15 @@ const isReady = (entry: Wallet) =>
 type PhantomProvider = {
   isPhantom?: boolean;
   publicKey?: { toString(): string };
+  connect?: () => Promise<{ publicKey: { toString(): string } }>;
   signMessage?: (message: Uint8Array) => Promise<{ signature: Uint8Array | number[] | string }>;
 };
+
+function getPhantomProvider(): PhantomProvider | null {
+  if (typeof window === "undefined") return null;
+  const provider = (window as Window & { phantom?: { solana?: PhantomProvider } }).phantom?.solana;
+  return provider?.isPhantom ? provider : null;
+}
 
 /**
  * Phantom often registers as a Wallet Standard wallet whose account omits the
@@ -48,9 +55,8 @@ type PhantomProvider = {
  * Sign-In with Solana keeps working.
  */
 function phantomSigner(expectedAddress: string): ((message: Uint8Array) => Promise<Uint8Array>) | null {
-  if (typeof window === "undefined") return null;
-  const phantom = (window as Window & { phantom?: { solana?: PhantomProvider } }).phantom?.solana;
-  if (!phantom?.isPhantom || typeof phantom.signMessage !== "function") return null;
+  const phantom = getPhantomProvider();
+  if (!phantom || typeof phantom.signMessage !== "function") return null;
   const current = phantom.publicKey?.toString();
   if (current && current !== expectedAddress) return null;
   return async (message) => {
@@ -253,10 +259,35 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
       .finally(() => setPending(null));
   }, [pending, wallet, connected, connect, walletAddress, sessionAddress]);
 
-  const continueConnect = () => {
+  const continueConnect = async () => {
     if (!selected || pending) return;
     setPending(selected);
-    select(selected);
+    setError(null);
+    const entry = wallets.find((item) => item.adapter.name === selected);
+    try {
+      // Phantom's Wallet Standard adapter can silently fail to open the
+      // extension. Ask Phantom's injected provider directly so the user
+      // always gets the extension prompt, then select the adapter to sync.
+      if (selected === "Phantom") {
+        const phantom = getPhantomProvider();
+        if (!phantom || typeof phantom.connect !== "function") {
+          throw new Error("Phantom isn't detected. Unlock the extension and refresh this page.");
+        }
+        await phantom.connect();
+      } else if (entry && !connected) {
+        // Waiting for WalletProvider to swap adapters can leave connect()
+        // pointed at the old adapter, so connect the chosen one directly.
+        await entry.adapter.connect();
+      }
+      select(selected);
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : `Couldn't open ${selected}. Approve the request in your wallet and try again.`,
+      );
+      setPending(null);
+    }
   };
 
   const signIn = async () => {

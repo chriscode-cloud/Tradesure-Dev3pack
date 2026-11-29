@@ -167,18 +167,18 @@ export function TradingWorkspace() {
   return (
     <main className="mx-auto w-full max-w-[1240px] px-4 pb-28 pt-6 sm:px-6 sm:pt-9 lg:pb-16 lg:px-9">
       {/* Next action: one clear starting point instead of a generic welcome banner. */}
-      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-forest p-6 text-white shadow-[0_24px_64px_-36px_rgba(20,37,59,0.55)] sm:p-9">
-        <div className="pointer-events-none absolute -right-16 -top-32 -z-10 h-80 w-80 rounded-full bg-[#f5b68e]/15 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-[-9rem] right-[28%] -z-10 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-forest p-6 text-paper shadow-lift sm:p-9">
+        <div className="pointer-events-none absolute -right-16 -top-32 -z-10 h-80 w-80 rounded-full bg-marigold/15 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-[-9rem] right-[28%] -z-10 h-64 w-64 rounded-full bg-paper/10 blur-3xl" />
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.17em] text-[#f5b68e]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#f5b68e] shadow-[0_0_12px_#f5b68e]" /> Your workspace <span className="font-sans font-normal normal-case tracking-normal text-white/55">· {shortAddr(address, 4)}</span>
+            <p className="inline-flex items-center gap-2 rounded-full border border-paper/15 bg-paper/[0.07] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.17em] text-marigold">
+              <span className="h-1.5 w-1.5 rounded-full bg-marigold shadow-[0_0_12px_var(--color-marigold)]" /> Your workspace <span className="font-sans font-normal normal-case tracking-normal text-paper/55">· {shortAddr(address, 4)}</span>
             </p>
             <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               {action ? action.title : "Good to see you."}
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-white/65 sm:text-base">
+            <p className="mt-3 text-sm leading-relaxed text-paper/65 sm:text-base">
               {action ? action.description : "Your trades and their next steps will appear here."}
             </p>
           </div>
@@ -191,8 +191,8 @@ export function TradingWorkspace() {
           )}
         </div>
         {action && (
-          <div className="mt-6 flex items-center gap-2 border-t border-white/15 pt-4 text-xs text-white/55">
-            <ActionIcon className="h-4 w-4 text-[#f5b68e]" />
+          <div className="mt-6 flex items-center gap-2 border-t border-paper/15 pt-4 text-xs text-paper/55">
+            <ActionIcon className="h-4 w-4 text-marigold" />
             <span>TradeSure keeps the rules; you stay in control of every signature.</span>
           </div>
         )}
