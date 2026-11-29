@@ -1,0 +1,1152 @@
+pub mod constants;
+pub mod error;
+pub mod state;
+
+use anchor_lang::prelude::*;
+use anchor_spl::associated_token::AssociatedToken;
+use anchor_spl::token_interface::{
+    close_account, transfer_checked, CloseAccount, Mint, TokenAccount, TokenInterface,
+    TransferChecked,
+};
+
+pub use constants::*;
+pub use error::*;
+pub use state::*;
+
+declare_id!("BuBeVqDQXJVdFVrC1WGYvXpfLPrkqerQVYPVFG8kZ4Bt");
+
+#[program]
+pub mod tradesure {
+    use super::*;
+
+    // ---------------------------------------------------------------- create
+
+    pub fn create_trade(
+        ctx: Context<CreateTrade>,
+        trade_id: u64,
+        title: String,
+        milestones: Vec<MilestoneInput>,
+        review_window: i64,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+
+        require!(
+            title.as_bytes().len() <= MAX_TITLE_LEN,
+            TradesureError::TitleTooLong
+        );
+        require!(
+            review_window >= MIN_REVIEW_WINDOW,
+            TradesureError::ReviewWindowTooShort
+        );
+
+        let count = milestones.len();
+        require!(
+            count > 0 && count <= MAX_MILESTONES,
+            TradesureError::InvalidMilestoneCount
+        );
+
+        let seller = ctx.accounts.seller.key();
+        let buyer = ctx.accounts.buyer.key();
+        require!(seller != buyer, TradesureError::InvalidParties);
+
+        let mut total_amount: u64 = 0;
+        let mut previous_deadline: i64 = 0;
+        let mut stored: [Milestone; MAX_MILESTONES] = std::array::from_fn(|_| Milestone {
+            amount: 0,
+            deadline: 0,
+            status: MilestoneStatus::Pending,
+            delivered_at: 0,
+            review_deadline: 0,
+            evidence_hash: [0; 32],
+            label: [0; 32],
+        });
+
+        for (i, input) in milestones.iter().enumerate() {
+            require!(input.amount > 0, TradesureError::InvalidAmount);
+            total_amount = total_amount
+                .checked_add(input.amount)
+                .ok_or(TradesureError::MathOverflow)?;
+            require!(
+                input.deadline > now && input.deadline > previous_deadline,
+                TradesureError::InvalidDeadline
+            );
+            previous_deadline = input.deadline;
+
+            stored[i] = Milestone {
+                amount: input.amount,
+                deadline: input.deadline,
+                status: MilestoneStatus::Pending,
+                delivered_at: 0,
+                review_deadline: 0,
+                evidence_hash: [0; 32],
+                label: input.label,
+            };
+        }
+
+        {
+            let trade = &mut ctx.accounts.trade;
+            trade.seller = seller;
+            trade.buyer = buyer;
+            trade.mint = ctx.accounts.mint.key();
+            trade.trade_id = trade_id;
+            trade.title = title;
+            trade.total_amount = total_amount;
+            trade.review_window = review_window;
+            trade.created_at = now;
+            trade.funded_at = 0;
+            trade.status = TradeStatus::Created;
+            trade.milestone_count = count as u8;
+            trade.milestones = stored;
+            trade.cancel_requested_by = Pubkey::default();
+            trade.bump = ctx.bumps.trade;
+        }
+        {
+            let stats = &mut ctx.accounts.seller_stats;
+            require!(
+                stats.seller == Pubkey::default() || stats.seller == seller,
+                TradesureError::Unauthorized
+            );
+            if stats.seller == Pubkey::default() {
+                stats.seller = seller;
+                stats.bump = ctx.bumps.seller_stats;
+            }
+            stats.trades_created = stats
+                .trades_created
+                .checked_add(1)
+                .ok_or(TradesureError::MathOverflow)?;
+        }
+
+        emit!(TradeCreated {
+            trade: ctx.accounts.trade.key(),
+            seller,
+            buyer,
+            total_amount,
+            timestamp: now,
+        });
+        Ok(())
+    }
+
+    // --------------------------------------------------------------- profile
+
+    pub fn upsert_profile(
+        ctx: Context<UpsertProfile>,
+        name: String,
+        bio: String,
+        avatar: String,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        require!(
+            !name.trim().is_empty() && name.as_bytes().len() <= MAX_PROFILE_NAME_LEN,
+            TradesureError::InvalidProfileName
+        );
+        require!(
+            bio.as_bytes().len() <= MAX_PROFILE_BIO_LEN,
+            TradesureError::ProfileBioTooLong
+        );
+        require!(
+            avatar.as_bytes().len() <= MAX_PROFILE_AVATAR_LEN,
+            TradesureError::ProfileAvatarTooLong
+        );
+
+        let owner = ctx.accounts.owner.key();
+        let profile = &mut ctx.accounts.profile;
+        require!(
+            profile.owner == Pubkey::default() || profile.owner == owner,
+            TradesureError::Unauthorized
+        );
+        if profile.owner == Pubkey::default() {
+            profile.owner = owner;
+            profile.created_at = now;
+            profile.bump = ctx.bumps.profile;
+        }
+        profile.name = name;
+        profile.bio = bio;
+        profile.avatar = avatar;
+        profile.updated_at = now;
+
+        emit!(ProfileUpdated {
+            owner,
+            timestamp: now,
+        });
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------ fund
+
+    pub fn fund_trade(ctx: Context<FundTrade>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Created,
+            TradesureError::InvalidTradeStatus
+        );
+        require!(
+            now < trade.milestones[0].deadline,
+            TradesureError::DeadlinePassed
+        );
+
+        let amount = trade.total_amount;
+        transfer_checked(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                TransferChecked {
+                    from: ctx.accounts.buyer_token.to_account_info(),
+                    mint: ctx.accounts.mint.to_account_info(),
+                    to: ctx.accounts.vault.to_account_info(),
+                    authority: ctx.accounts.buyer.to_account_info(),
+                },
+            ),
+            amount,
+            ctx.accounts.mint.decimals,
+        )?;
+
+        trade.funded_at = now;
+        trade.status = TradeStatus::Funded;
+        emit!(TradeFunded {
+            trade: trade.key(),
+            buyer: ctx.accounts.buyer.key(),
+            amount,
+            timestamp: now,
+        });
+        Ok(())
+    }
+
+    // ---------------------------------------------------------------- cancel
+
+    pub fn cancel_trade(ctx: Context<CancelTrade>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let authority = ctx.accounts.trade.to_account_info();
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Created,
+            TradesureError::InvalidTradeStatus
+        );
+        require!(
+            ctx.accounts.vault.amount == 0,
+            TradesureError::VaultNotEmpty
+        );
+
+        let trade_key = trade.key();
+        let seller = trade.seller;
+        let trade_id_bytes = trade.trade_id.to_le_bytes();
+        let bump = [trade.bump];
+        let seeds: &[&[&[u8]]] = &[&[
+            b"trade",
+            seller.as_ref(),
+            trade_id_bytes.as_ref(),
+            bump.as_ref(),
+        ]];
+
+        trade.status = TradeStatus::Cancelled;
+        emit!(TradeCancelled {
+            trade: trade_key,
+            timestamp: now,
+        });
+
+        close_vault(
+            ctx.accounts.vault.to_account_info(),
+            ctx.accounts.seller.to_account_info(),
+            authority,
+            ctx.accounts.token_program.key(),
+            seeds,
+        )
+    }
+
+    // -------------------------------------------------------------- delivery
+
+    pub fn submit_delivery(
+        ctx: Context<SubmitDelivery>,
+        index: u8,
+        evidence_hash: [u8; 32],
+        evidence_uri: String,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        require!(
+            evidence_uri.as_bytes().len() <= MAX_URI_LEN,
+            TradesureError::UriTooLong
+        );
+
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Funded,
+            TradesureError::InvalidTradeStatus
+        );
+        let i = milestone_index(trade, index)?;
+        require!(
+            trade.milestones[i].status == MilestoneStatus::Pending,
+            TradesureError::InvalidMilestoneStatus
+        );
+        require!(
+            now <= trade.milestones[i].deadline,
+            TradesureError::DeadlinePassed
+        );
+
+        let review_deadline = now
+            .checked_add(trade.review_window)
+            .ok_or(TradesureError::MathOverflow)?;
+        let milestone = &mut trade.milestones[i];
+        milestone.status = MilestoneStatus::Delivered;
+        milestone.delivered_at = now;
+        milestone.review_deadline = review_deadline;
+        milestone.evidence_hash = evidence_hash;
+
+        emit!(DeliverySubmitted {
+            trade: trade.key(),
+            index,
+            evidence_hash,
+            evidence_uri,
+            timestamp: now,
+        });
+        Ok(())
+    }
+
+    // -------------------------------------------------------------- approval
+
+    pub fn approve_milestone(ctx: Context<ApproveMilestone>, index: u8) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let authority = ctx.accounts.trade.to_account_info();
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Funded,
+            TradesureError::InvalidTradeStatus
+        );
+        let i = milestone_index(trade, index)?;
+        require!(
+            trade.milestones[i].status == MilestoneStatus::Delivered,
+            TradesureError::InvalidMilestoneStatus
+        );
+
+        let seller = trade.seller;
+        let trade_id_bytes = trade.trade_id.to_le_bytes();
+        let bump = [trade.bump];
+        let seeds: &[&[&[u8]]] = &[&[
+            b"trade",
+            seller.as_ref(),
+            trade_id_bytes.as_ref(),
+            bump.as_ref(),
+        ]];
+        let trade_key = trade.key();
+        let amount = trade.milestones[i].amount;
+
+        pay_from_vault(
+            ctx.accounts.vault.to_account_info(),
+            ctx.accounts.mint.to_account_info(),
+            ctx.accounts.seller_token.to_account_info(),
+            authority,
+            ctx.accounts.token_program.key(),
+            amount,
+            ctx.accounts.mint.decimals,
+            seeds,
+        )?;
+
+        trade.milestones[i].status = MilestoneStatus::Released;
+        note_on_time(&trade.milestones[i], &mut ctx.accounts.seller_stats)?;
+        incr_u32(&mut ctx.accounts.seller_stats.milestones_released)?;
+        incr_u64(&mut ctx.accounts.seller_stats.volume_released, amount)?;
+
+        emit!(MilestoneReleased {
+            trade: trade_key,
+            index,
+            amount,
+            by_timeout: false,
+            timestamp: now,
+        });
+        maybe_complete(trade, &mut ctx.accounts.seller_stats, now)
+    }
+
+    // --------------------------------------------------------------- timeout
+
+    pub fn claim_after_timeout(ctx: Context<ClaimAfterTimeout>, index: u8) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let authority = ctx.accounts.trade.to_account_info();
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Funded,
+            TradesureError::InvalidTradeStatus
+        );
+        let i = milestone_index(trade, index)?;
+        require!(
+            trade.milestones[i].status == MilestoneStatus::Delivered,
+            TradesureError::InvalidMilestoneStatus
+        );
+        require!(
+            now > trade.milestones[i].review_deadline,
+            TradesureError::ReviewWindowOpen
+        );
+
+        let seller = trade.seller;
+        let trade_id_bytes = trade.trade_id.to_le_bytes();
+        let bump = [trade.bump];
+        let seeds: &[&[&[u8]]] = &[&[
+            b"trade",
+            seller.as_ref(),
+            trade_id_bytes.as_ref(),
+            bump.as_ref(),
+        ]];
+        let trade_key = trade.key();
+        let amount = trade.milestones[i].amount;
+
+        pay_from_vault(
+            ctx.accounts.vault.to_account_info(),
+            ctx.accounts.mint.to_account_info(),
+            ctx.accounts.seller_token.to_account_info(),
+            authority,
+            ctx.accounts.token_program.key(),
+            amount,
+            ctx.accounts.mint.decimals,
+            seeds,
+        )?;
+
+        trade.milestones[i].status = MilestoneStatus::Released;
+        note_on_time(&trade.milestones[i], &mut ctx.accounts.seller_stats)?;
+        incr_u32(&mut ctx.accounts.seller_stats.milestones_released)?;
+        incr_u64(&mut ctx.accounts.seller_stats.volume_released, amount)?;
+
+        emit!(MilestoneReleased {
+            trade: trade_key,
+            index,
+            amount,
+            by_timeout: true,
+            timestamp: now,
+        });
+        maybe_complete(trade, &mut ctx.accounts.seller_stats, now)
+    }
+
+    // ---------------------------------------------------------------- refund
+
+    pub fn refund_after_deadline(ctx: Context<RefundAfterDeadline>, index: u8) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let authority = ctx.accounts.trade.to_account_info();
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Funded,
+            TradesureError::InvalidTradeStatus
+        );
+        let i = milestone_index(trade, index)?;
+        require!(
+            trade.milestones[i].status == MilestoneStatus::Pending,
+            TradesureError::InvalidMilestoneStatus
+        );
+        require!(
+            now > trade.milestones[i].deadline,
+            TradesureError::DeadlineNotReached
+        );
+
+        let seller = trade.seller;
+        let trade_id_bytes = trade.trade_id.to_le_bytes();
+        let bump = [trade.bump];
+        let seeds: &[&[&[u8]]] = &[&[
+            b"trade",
+            seller.as_ref(),
+            trade_id_bytes.as_ref(),
+            bump.as_ref(),
+        ]];
+        let trade_key = trade.key();
+        let amount = trade.milestones[i].amount;
+
+        pay_from_vault(
+            ctx.accounts.vault.to_account_info(),
+            ctx.accounts.mint.to_account_info(),
+            ctx.accounts.buyer_token.to_account_info(),
+            authority,
+            ctx.accounts.token_program.key(),
+            amount,
+            ctx.accounts.mint.decimals,
+            seeds,
+        )?;
+
+        trade.milestones[i].status = MilestoneStatus::Refunded;
+        incr_u32(&mut ctx.accounts.seller_stats.refunds)?;
+
+        emit!(MilestoneRefunded {
+            trade: trade_key,
+            index,
+            amount,
+            timestamp: now,
+        });
+        maybe_complete(trade, &mut ctx.accounts.seller_stats, now)
+    }
+
+    // --------------------------------------------------- two-step mutual cancel
+
+    pub fn request_cancel(ctx: Context<RequestCancel>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let party = ctx.accounts.party.key();
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Funded,
+            TradesureError::InvalidTradeStatus
+        );
+        require!(
+            no_active_milestones(trade),
+            TradesureError::InvalidTradeStatus
+        );
+        require!(
+            party == trade.seller || party == trade.buyer,
+            TradesureError::Unauthorized
+        );
+        require!(
+            trade.cancel_requested_by == Pubkey::default() || trade.cancel_requested_by == party,
+            TradesureError::InvalidTradeStatus
+        );
+        trade.cancel_requested_by = party;
+        emit!(CancelRequested {
+            trade: trade.key(),
+            by: party,
+            timestamp: now,
+        });
+        Ok(())
+    }
+
+    pub fn accept_cancel(ctx: Context<AcceptCancel>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let party = ctx.accounts.party.key();
+        let authority = ctx.accounts.trade.to_account_info();
+        let vault = ctx.accounts.vault.to_account_info();
+        let mint = ctx.accounts.mint.to_account_info();
+        let buyer_token = ctx.accounts.buyer_token.to_account_info();
+        let token_program = ctx.accounts.token_program.key();
+        let decimals = ctx.accounts.mint.decimals;
+
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Funded,
+            TradesureError::InvalidTradeStatus
+        );
+        require!(
+            no_active_milestones(trade),
+            TradesureError::InvalidTradeStatus
+        );
+        require!(
+            party == trade.seller || party == trade.buyer,
+            TradesureError::Unauthorized
+        );
+        require!(
+            trade.cancel_requested_by != Pubkey::default(),
+            TradesureError::CancelNotRequested
+        );
+        require!(
+            party != trade.cancel_requested_by,
+            TradesureError::Unauthorized
+        );
+
+        refund_all_pending(
+            trade,
+            &mut ctx.accounts.seller_stats,
+            vault,
+            mint,
+            buyer_token,
+            authority,
+            token_program,
+            decimals,
+            now,
+        )?;
+
+        trade.cancel_requested_by = Pubkey::default();
+        trade.status = TradeStatus::Cancelled;
+        emit!(TradeCancelled {
+            trade: trade.key(),
+            timestamp: now,
+        });
+        Ok(())
+    }
+
+    pub fn mutual_cancel(ctx: Context<MutualCancel>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let authority = ctx.accounts.trade.to_account_info();
+        let vault = ctx.accounts.vault.to_account_info();
+        let mint = ctx.accounts.mint.to_account_info();
+        let buyer_token = ctx.accounts.buyer_token.to_account_info();
+        let token_program = ctx.accounts.token_program.key();
+        let decimals = ctx.accounts.mint.decimals;
+
+        let trade = &mut ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Funded,
+            TradesureError::InvalidTradeStatus
+        );
+        require!(
+            no_active_milestones(trade),
+            TradesureError::InvalidTradeStatus
+        );
+
+        refund_all_pending(
+            trade,
+            &mut ctx.accounts.seller_stats,
+            vault,
+            mint,
+            buyer_token,
+            authority,
+            token_program,
+            decimals,
+            now,
+        )?;
+
+        trade.cancel_requested_by = Pubkey::default();
+        trade.status = TradeStatus::Cancelled;
+        emit!(TradeCancelled {
+            trade: trade.key(),
+            timestamp: now,
+        });
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------ close
+
+    pub fn close_trade(ctx: Context<CloseTrade>) -> Result<()> {
+        let trade = &ctx.accounts.trade;
+        require!(
+            trade.status == TradeStatus::Completed,
+            TradesureError::InvalidTradeStatus
+        );
+        require!(
+            ctx.accounts.vault.amount == 0,
+            TradesureError::VaultNotEmpty
+        );
+
+        let seller = trade.seller;
+        let trade_id_bytes = trade.trade_id.to_le_bytes();
+        let bump = [trade.bump];
+        let seeds: &[&[&[u8]]] = &[&[
+            b"trade",
+            seller.as_ref(),
+            trade_id_bytes.as_ref(),
+            bump.as_ref(),
+        ]];
+
+        close_vault(
+            ctx.accounts.vault.to_account_info(),
+            ctx.accounts.seller.to_account_info(),
+            ctx.accounts.trade.to_account_info(),
+            ctx.accounts.token_program.key(),
+            seeds,
+        )
+    }
+}
+
+// ---------------------------------------------------------------- utilities
+
+fn milestone_index(trade: &Trade, index: u8) -> Result<usize> {
+    let i = index as usize;
+    require!(
+        i < trade.milestone_count as usize,
+        TradesureError::MilestoneOutOfRange
+    );
+    Ok(i)
+}
+
+fn is_settled(status: &MilestoneStatus) -> bool {
+    matches!(status, MilestoneStatus::Released | MilestoneStatus::Refunded)
+}
+
+fn no_active_milestones(trade: &Trade) -> bool {
+    (0..trade.milestone_count as usize)
+        .all(|i| trade.milestones[i].status != MilestoneStatus::Delivered)
+}
+
+fn incr_u32(value: &mut u32) -> Result<()> {
+    *value = value.checked_add(1).ok_or(TradesureError::MathOverflow)?;
+    Ok(())
+}
+
+fn incr_u64(value: &mut u64, amount: u64) -> Result<()> {
+    *value = value
+        .checked_add(amount)
+        .ok_or(TradesureError::MathOverflow)?;
+    Ok(())
+}
+
+fn note_on_time(milestone: &Milestone, stats: &mut Account<SellerStats>) -> Result<()> {
+    if milestone.delivered_at > 0 && milestone.delivered_at <= milestone.deadline {
+        incr_u32(&mut stats.milestones_on_time)?;
+    }
+    Ok(())
+}
+
+fn maybe_complete(
+    trade: &mut Account<Trade>,
+    stats: &mut Account<SellerStats>,
+    timestamp: i64,
+) -> Result<()> {
+    let trade_key = trade.key();
+    let settled =
+        (0..trade.milestone_count as usize).all(|i| is_settled(&trade.milestones[i].status));
+    if trade.status == TradeStatus::Funded && settled {
+        trade.status = TradeStatus::Completed;
+        incr_u32(&mut stats.trades_completed)?;
+        emit!(TradeCompleted {
+            trade: trade_key,
+            timestamp,
+        });
+    }
+    Ok(())
+}
+
+fn pay_from_vault<'info>(
+    vault: AccountInfo<'info>,
+    mint: AccountInfo<'info>,
+    to: AccountInfo<'info>,
+    authority: AccountInfo<'info>,
+    token_program: Pubkey,
+    amount: u64,
+    decimals: u8,
+    signer_seeds: &[&[&[u8]]],
+) -> Result<()> {
+    if amount == 0 {
+        return Ok(());
+    }
+    transfer_checked(
+        CpiContext::new_with_signer(
+            token_program,
+            TransferChecked {
+                from: vault,
+                mint,
+                to,
+                authority,
+            },
+            signer_seeds,
+        ),
+        amount,
+        decimals,
+    )
+}
+
+fn close_vault<'info>(
+    vault: AccountInfo<'info>,
+    destination: AccountInfo<'info>,
+    authority: AccountInfo<'info>,
+    token_program: Pubkey,
+    signer_seeds: &[&[&[u8]]],
+) -> Result<()> {
+    close_account(CpiContext::new_with_signer(
+        token_program,
+        CloseAccount {
+            account: vault,
+            destination,
+            authority,
+        },
+        signer_seeds,
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn refund_all_pending<'info>(
+    trade: &mut Account<Trade>,
+    stats: &mut Account<SellerStats>,
+    vault: AccountInfo<'info>,
+    mint: AccountInfo<'info>,
+    buyer_token: AccountInfo<'info>,
+    authority: AccountInfo<'info>,
+    token_program: Pubkey,
+    decimals: u8,
+    timestamp: i64,
+) -> Result<()> {
+    let seller = trade.seller;
+    let trade_id_bytes = trade.trade_id.to_le_bytes();
+    let bump = [trade.bump];
+    let seeds: &[&[&[u8]]] = &[&[
+        b"trade",
+        seller.as_ref(),
+        trade_id_bytes.as_ref(),
+        bump.as_ref(),
+    ]];
+    let trade_key = trade.key();
+
+    let mut total: u64 = 0;
+    for i in 0..trade.milestone_count as usize {
+        if trade.milestones[i].status == MilestoneStatus::Pending {
+            total = total
+                .checked_add(trade.milestones[i].amount)
+                .ok_or(TradesureError::MathOverflow)?;
+        }
+    }
+    pay_from_vault(
+        vault,
+        mint,
+        buyer_token,
+        authority,
+        token_program,
+        total,
+        decimals,
+        seeds,
+    )?;
+
+    for i in 0..trade.milestone_count as usize {
+        if trade.milestones[i].status == MilestoneStatus::Pending {
+            let amount = trade.milestones[i].amount;
+            trade.milestones[i].status = MilestoneStatus::Refunded;
+            incr_u32(&mut stats.refunds)?;
+            emit!(MilestoneRefunded {
+                trade: trade_key,
+                index: i as u8,
+                amount,
+                timestamp,
+            });
+        }
+    }
+    Ok(())
+}
+
+// ----------------------------------------------------------- account contexts
+
+#[derive(Accounts)]
+#[instruction(trade_id: u64)]
+pub struct CreateTrade<'info> {
+    #[account(mut)]
+    pub seller: Signer<'info>,
+    /// CHECK: only the pubkey is stored; no data is read from this account.
+    pub buyer: UncheckedAccount<'info>,
+    #[account(constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized)]
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
+    #[account(
+        init,
+        payer = seller,
+        space = 8 + Trade::INIT_SPACE,
+        seeds = [b"trade", seller.key().as_ref(), &trade_id.to_le_bytes()],
+        bump
+    )]
+    pub trade: Box<Account<'info, Trade>>,
+    #[account(
+        init,
+        payer = seller,
+        associated_token::mint = mint,
+        associated_token::authority = trade,
+        associated_token::token_program = token_program
+    )]
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    #[account(
+        init_if_needed,
+        payer = seller,
+        space = 8 + SellerStats::INIT_SPACE,
+        seeds = [b"stats", seller.key().as_ref()],
+        bump
+    )]
+    pub seller_stats: Box<Account<'info, SellerStats>>,
+    pub token_program: Interface<'info, TokenInterface>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct UpsertProfile<'info> {
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    #[account(
+        init_if_needed,
+        payer = owner,
+        space = 8 + UserProfile::INIT_SPACE,
+        seeds = [b"profile", owner.key().as_ref()],
+        bump
+    )]
+    pub profile: Account<'info, UserProfile>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct FundTrade<'info> {
+    #[account(mut)]
+    pub buyer: Signer<'info>,
+    #[account(
+        mut,
+        has_one = buyer,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+    #[account(
+        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
+        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(
+        mut,
+        constraint = buyer_token.owner == buyer.key() @ TradesureError::Unauthorized,
+        constraint = buyer_token.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = buyer_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub buyer_token: InterfaceAccount<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
+        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
+pub struct CancelTrade<'info> {
+    #[account(mut)]
+    pub seller: Signer<'info>,
+    #[account(
+        mut,
+        has_one = seller,
+        close = seller,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+    #[account(
+        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
+        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(
+        mut,
+        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
+        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
+pub struct SubmitDelivery<'info> {
+    pub seller: Signer<'info>,
+    #[account(
+        mut,
+        has_one = seller,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+}
+
+#[derive(Accounts)]
+pub struct ApproveMilestone<'info> {
+    #[account(mut)]
+    pub buyer: Signer<'info>,
+    #[account(
+        mut,
+        has_one = buyer,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+    #[account(
+        mut,
+        seeds = [b"stats", trade.seller.as_ref()],
+        bump = seller_stats.bump
+    )]
+    pub seller_stats: Account<'info, SellerStats>,
+    #[account(
+        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
+        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(
+        mut,
+        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
+        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = seller_token.owner == trade.seller @ TradesureError::Unauthorized,
+        constraint = seller_token.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = seller_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub seller_token: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
+pub struct ClaimAfterTimeout<'info> {
+    #[account(mut)]
+    pub seller: Signer<'info>,
+    #[account(
+        mut,
+        has_one = seller,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+    #[account(
+        mut,
+        seeds = [b"stats", trade.seller.as_ref()],
+        bump = seller_stats.bump
+    )]
+    pub seller_stats: Account<'info, SellerStats>,
+    #[account(
+        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
+        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(
+        mut,
+        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
+        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = seller_token.owner == seller.key() @ TradesureError::Unauthorized,
+        constraint = seller_token.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = seller_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub seller_token: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
+pub struct RefundAfterDeadline<'info> {
+    #[account(mut)]
+    pub buyer: Signer<'info>,
+    #[account(
+        mut,
+        has_one = buyer,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+    #[account(
+        mut,
+        seeds = [b"stats", trade.seller.as_ref()],
+        bump = seller_stats.bump
+    )]
+    pub seller_stats: Account<'info, SellerStats>,
+    #[account(
+        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
+        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(
+        mut,
+        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
+        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = buyer_token.owner == buyer.key() @ TradesureError::Unauthorized,
+        constraint = buyer_token.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = buyer_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub buyer_token: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
+pub struct RequestCancel<'info> {
+    pub party: Signer<'info>,
+    #[account(
+        mut,
+        constraint = trade.seller == party.key() || trade.buyer == party.key() @ TradesureError::Unauthorized,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+}
+
+#[derive(Accounts)]
+pub struct AcceptCancel<'info> {
+    #[account(mut)]
+    pub party: Signer<'info>,
+    #[account(
+        mut,
+        constraint = trade.seller == party.key() || trade.buyer == party.key() @ TradesureError::Unauthorized,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+    #[account(
+        mut,
+        seeds = [b"stats", trade.seller.as_ref()],
+        bump = seller_stats.bump
+    )]
+    pub seller_stats: Account<'info, SellerStats>,
+    #[account(
+        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
+        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(
+        mut,
+        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
+        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = buyer_token.owner == trade.buyer @ TradesureError::Unauthorized,
+        constraint = buyer_token.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = buyer_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub buyer_token: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
+pub struct MutualCancel<'info> {
+    #[account(mut)]
+    pub seller: Signer<'info>,
+    #[account(mut)]
+    pub buyer: Signer<'info>,
+    #[account(
+        mut,
+        has_one = seller,
+        has_one = buyer,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+    #[account(
+        mut,
+        seeds = [b"stats", trade.seller.as_ref()],
+        bump = seller_stats.bump
+    )]
+    pub seller_stats: Account<'info, SellerStats>,
+    #[account(
+        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
+        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(
+        mut,
+        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
+        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = buyer_token.owner == buyer.key() @ TradesureError::Unauthorized,
+        constraint = buyer_token.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = buyer_token.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub buyer_token: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
+pub struct CloseTrade<'info> {
+    #[account(mut)]
+    pub seller: Signer<'info>,
+    #[account(
+        mut,
+        has_one = seller,
+        close = seller,
+        seeds = [b"trade", trade.seller.as_ref(), &trade.trade_id.to_le_bytes()],
+        bump = trade.bump
+    )]
+    pub trade: Account<'info, Trade>,
+    #[account(
+        constraint = mint.key() == trade.mint @ TradesureError::WrongMint,
+        constraint = mint.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(
+        mut,
+        constraint = vault.owner == trade.key() @ TradesureError::Unauthorized,
+        constraint = vault.mint == trade.mint @ TradesureError::WrongMint,
+        constraint = vault.to_account_info().owner == &token_program.key() @ TradesureError::Unauthorized
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}

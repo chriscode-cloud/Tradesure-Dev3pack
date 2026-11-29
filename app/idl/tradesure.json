@@ -1,12 +1,410 @@
 {
-  "address": "J9Nx1JbAyiJQxbzdKqTHnDHFLgith2dqfYV72oSwioTT",
+  "address": "BuBeVqDQXJVdFVrC1WGYvXpfLPrkqerQVYPVFG8kZ4Bt",
   "metadata": {
     "name": "tradesure",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "TradeSure USDC milestone escrow — deployed Anchor program IDL"
+    "description": "Created with Anchor"
   },
   "instructions": [
+    {
+      "name": "accept_cancel",
+      "discriminator": [
+        132,
+        234,
+        253,
+        101,
+        254,
+        237,
+        181,
+        117
+      ],
+      "accounts": [
+        {
+          "name": "party",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "trade",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "seller_stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "buyer_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "approve_milestone",
+      "discriminator": [
+        145,
+        85,
+        92,
+        60,
+        50,
+        130,
+        219,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
+        },
+        {
+          "name": "trade",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "seller_stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "seller_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "cancel_trade",
+      "discriminator": [
+        124,
+        66,
+        91,
+        59,
+        175,
+        107,
+        208,
+        120
+      ],
+      "accounts": [
+        {
+          "name": "seller",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
+        },
+        {
+          "name": "trade",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_after_timeout",
+      "discriminator": [
+        90,
+        0,
+        225,
+        186,
+        150,
+        114,
+        231,
+        76
+      ],
+      "accounts": [
+        {
+          "name": "seller",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
+        },
+        {
+          "name": "trade",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "seller_stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "seller_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "close_trade",
+      "discriminator": [
+        161,
+        199,
+        69,
+        82,
+        9,
+        63,
+        203,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "seller",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
+        },
+        {
+          "name": "trade",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
     {
       "name": "create_trade",
       "discriminator": [
@@ -33,24 +431,119 @@
         },
         {
           "name": "trade",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "seller"
+              },
+              {
+                "kind": "arg",
+                "path": "trade_id"
+              }
+            ]
+          }
         },
         {
           "name": "vault",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "trade"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
         },
         {
           "name": "seller_stats",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "seller"
+              }
+            ]
+          }
         },
         {
           "name": "token_program"
         },
         {
-          "name": "associated_token_program"
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
         },
         {
-          "name": "system_program"
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -94,11 +587,38 @@
         {
           "name": "buyer",
           "writable": true,
-          "signer": true
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
         },
         {
           "name": "trade",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
         },
         {
           "name": "mint"
@@ -118,32 +638,94 @@
       "args": []
     },
     {
-      "name": "cancel_trade",
+      "name": "mutual_cancel",
       "discriminator": [
-        124,
-        66,
+        195,
+        16,
         91,
-        59,
-        175,
-        107,
-        208,
-        120
+        169,
+        226,
+        250,
+        251,
+        154
       ],
       "accounts": [
         {
           "name": "seller",
           "writable": true,
-          "signer": true
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
+        },
+        {
+          "name": "buyer",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
         },
         {
           "name": "trade",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
+        },
+        {
+          "name": "seller_stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              }
+            ]
+          }
         },
         {
           "name": "mint"
         },
         {
           "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "buyer_token",
           "writable": true
         },
         {
@@ -151,144 +733,6 @@
         }
       ],
       "args": []
-    },
-    {
-      "name": "submit_delivery",
-      "discriminator": [
-        217,
-        177,
-        33,
-        54,
-        136,
-        185,
-        123,
-        96
-      ],
-      "accounts": [
-        {
-          "name": "seller",
-          "signer": true
-        },
-        {
-          "name": "trade",
-          "writable": true
-        }
-      ],
-      "args": [
-        {
-          "name": "index",
-          "type": "u8"
-        },
-        {
-          "name": "evidence_hash",
-          "type": {
-            "array": [
-              "u8",
-              32
-            ]
-          }
-        },
-        {
-          "name": "evidence_uri",
-          "type": "string"
-        }
-      ]
-    },
-    {
-      "name": "approve_milestone",
-      "discriminator": [
-        145,
-        85,
-        92,
-        60,
-        50,
-        130,
-        219,
-        106
-      ],
-      "accounts": [
-        {
-          "name": "buyer",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "trade",
-          "writable": true
-        },
-        {
-          "name": "seller_stats",
-          "writable": true
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "vault",
-          "writable": true
-        },
-        {
-          "name": "seller_token",
-          "writable": true
-        },
-        {
-          "name": "token_program"
-        }
-      ],
-      "args": [
-        {
-          "name": "index",
-          "type": "u8"
-        }
-      ]
-    },
-    {
-      "name": "claim_after_timeout",
-      "discriminator": [
-        90,
-        0,
-        225,
-        186,
-        150,
-        114,
-        231,
-        76
-      ],
-      "accounts": [
-        {
-          "name": "seller",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "trade",
-          "writable": true
-        },
-        {
-          "name": "seller_stats",
-          "writable": true
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "vault",
-          "writable": true
-        },
-        {
-          "name": "seller_token",
-          "writable": true
-        },
-        {
-          "name": "token_program"
-        }
-      ],
-      "args": [
-        {
-          "name": "index",
-          "type": "u8"
-        }
-      ]
     },
     {
       "name": "refund_after_deadline",
@@ -306,15 +750,61 @@
         {
           "name": "buyer",
           "writable": true,
-          "signer": true
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
         },
         {
           "name": "trade",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
         },
         {
           "name": "seller_stats",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              }
+            ]
+          }
         },
         {
           "name": "mint"
@@ -357,136 +847,103 @@
         },
         {
           "name": "trade",
-          "writable": true
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "accept_cancel",
-      "discriminator": [
-        132,
-        234,
-        253,
-        101,
-        254,
-        237,
-        181,
-        117
-      ],
-      "accounts": [
-        {
-          "name": "party",
           "writable": true,
-          "signer": true
-        },
-        {
-          "name": "trade",
-          "writable": true
-        },
-        {
-          "name": "seller_stats",
-          "writable": true
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "vault",
-          "writable": true
-        },
-        {
-          "name": "buyer_token",
-          "writable": true
-        },
-        {
-          "name": "token_program"
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
         }
       ],
       "args": []
     },
     {
-      "name": "close_trade",
+      "name": "submit_delivery",
       "discriminator": [
-        161,
-        199,
-        69,
-        82,
-        9,
-        63,
-        203,
-        42
+        217,
+        177,
+        33,
+        54,
+        136,
+        185,
+        123,
+        96
       ],
       "accounts": [
         {
           "name": "seller",
-          "writable": true,
-          "signer": true
+          "signer": true,
+          "relations": [
+            "trade"
+          ]
         },
         {
           "name": "trade",
-          "writable": true
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "vault",
-          "writable": true
-        },
-        {
-          "name": "token_program"
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trade.seller",
+                "account": "Trade"
+              },
+              {
+                "kind": "account",
+                "path": "trade.trade_id",
+                "account": "Trade"
+              }
+            ]
+          }
         }
       ],
-      "args": []
-    },
-    {
-      "name": "mutual_cancel",
-      "discriminator": [
-        195,
-        16,
-        91,
-        169,
-        226,
-        250,
-        251,
-        154
-      ],
-      "accounts": [
+      "args": [
         {
-          "name": "seller",
-          "writable": true,
-          "signer": true
+          "name": "index",
+          "type": "u8"
         },
         {
-          "name": "buyer",
-          "writable": true,
-          "signer": true
+          "name": "evidence_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
         },
         {
-          "name": "trade",
-          "writable": true
-        },
-        {
-          "name": "seller_stats",
-          "writable": true
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "vault",
-          "writable": true
-        },
-        {
-          "name": "buyer_token",
-          "writable": true
-        },
-        {
-          "name": "token_program"
+          "name": "evidence_uri",
+          "type": "string"
         }
-      ],
-      "args": []
+      ]
     },
     {
       "name": "upsert_profile",
@@ -508,10 +965,31 @@
         },
         {
           "name": "profile",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  102,
+                  105,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
         },
         {
-          "name": "system_program"
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -573,6 +1051,97 @@
   ],
   "events": [
     {
+      "name": "CancelRequested",
+      "discriminator": [
+        178,
+        234,
+        154,
+        172,
+        145,
+        115,
+        28,
+        116
+      ]
+    },
+    {
+      "name": "DeliverySubmitted",
+      "discriminator": [
+        104,
+        47,
+        131,
+        41,
+        20,
+        153,
+        87,
+        75
+      ]
+    },
+    {
+      "name": "MilestoneRefunded",
+      "discriminator": [
+        44,
+        160,
+        228,
+        6,
+        82,
+        43,
+        123,
+        85
+      ]
+    },
+    {
+      "name": "MilestoneReleased",
+      "discriminator": [
+        49,
+        225,
+        91,
+        223,
+        34,
+        165,
+        109,
+        181
+      ]
+    },
+    {
+      "name": "ProfileUpdated",
+      "discriminator": [
+        186,
+        248,
+        62,
+        98,
+        112,
+        98,
+        161,
+        252
+      ]
+    },
+    {
+      "name": "TradeCancelled",
+      "discriminator": [
+        228,
+        218,
+        59,
+        27,
+        43,
+        158,
+        22,
+        227
+      ]
+    },
+    {
+      "name": "TradeCompleted",
+      "discriminator": [
+        17,
+        150,
+        110,
+        151,
+        166,
+        23,
+        143,
+        234
+      ]
+    },
+    {
       "name": "TradeCreated",
       "discriminator": [
         110,
@@ -596,97 +1165,6 @@
         251,
         71,
         37
-      ]
-    },
-    {
-      "name": "TradeCancelled",
-      "discriminator": [
-        228,
-        218,
-        59,
-        27,
-        43,
-        158,
-        22,
-        227
-      ]
-    },
-    {
-      "name": "DeliverySubmitted",
-      "discriminator": [
-        104,
-        47,
-        131,
-        41,
-        20,
-        153,
-        87,
-        75
-      ]
-    },
-    {
-      "name": "MilestoneReleased",
-      "discriminator": [
-        49,
-        225,
-        91,
-        223,
-        34,
-        165,
-        109,
-        181
-      ]
-    },
-    {
-      "name": "MilestoneRefunded",
-      "discriminator": [
-        44,
-        160,
-        228,
-        6,
-        82,
-        43,
-        123,
-        85
-      ]
-    },
-    {
-      "name": "CancelRequested",
-      "discriminator": [
-        178,
-        234,
-        154,
-        172,
-        145,
-        115,
-        28,
-        116
-      ]
-    },
-    {
-      "name": "TradeCompleted",
-      "discriminator": [
-        17,
-        150,
-        110,
-        151,
-        166,
-        23,
-        143,
-        234
-      ]
-    },
-    {
-      "name": "ProfileUpdated",
-      "discriminator": [
-        186,
-        248,
-        62,
-        98,
-        112,
-        98,
-        161,
-        252
       ]
     }
   ],
@@ -804,66 +1282,54 @@
   ],
   "types": [
     {
-      "name": "TradeStatus",
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Created"
-          },
-          {
-            "name": "Funded"
-          },
-          {
-            "name": "Completed"
-          },
-          {
-            "name": "Cancelled"
-          }
-        ]
-      }
-    },
-    {
-      "name": "MilestoneStatus",
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Pending"
-          },
-          {
-            "name": "Delivered"
-          },
-          {
-            "name": "Released"
-          },
-          {
-            "name": "Refunded"
-          }
-        ]
-      }
-    },
-    {
-      "name": "MilestoneInput",
+      "name": "CancelRequested",
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "amount",
-            "type": "u64"
+            "name": "trade",
+            "type": "pubkey"
           },
           {
-            "name": "deadline",
+            "name": "by",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DeliverySubmitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trade",
+            "type": "pubkey"
           },
           {
-            "name": "label",
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "evidence_hash",
             "type": {
               "array": [
                 "u8",
                 32
               ]
             }
+          },
+          {
+            "name": "evidence_uri",
+            "type": "string"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
@@ -908,12 +1374,168 @@
           },
           {
             "name": "label",
+            "docs": [
+              "Fixed 32-byte, zero-padded UTF-8 label from the client (`labelToBytes`)."
+            ],
             "type": {
               "array": [
                 "u8",
                 32
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "MilestoneInput",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "deadline",
+            "type": "i64"
+          },
+          {
+            "name": "label",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "MilestoneRefunded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trade",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MilestoneReleased",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trade",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "by_timeout",
+            "type": "bool"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MilestoneStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Pending"
+          },
+          {
+            "name": "Delivered"
+          },
+          {
+            "name": "Released"
+          },
+          {
+            "name": "Refunded"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProfileUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SellerStats",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "trades_created",
+            "type": "u32"
+          },
+          {
+            "name": "trades_completed",
+            "type": "u32"
+          },
+          {
+            "name": "milestones_released",
+            "type": "u32"
+          },
+          {
+            "name": "milestones_on_time",
+            "type": "u32"
+          },
+          {
+            "name": "refunds",
+            "type": "u32"
+          },
+          {
+            "name": "volume_released",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -986,6 +1608,9 @@
           },
           {
             "name": "cancel_requested_by",
+            "docs": [
+              "Non-default when one party has asked the other to accept a mutual cancel."
+            ],
             "type": "pubkey"
           },
           {
@@ -996,41 +1621,33 @@
       }
     },
     {
-      "name": "SellerStats",
+      "name": "TradeCancelled",
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "seller",
+            "name": "trade",
             "type": "pubkey"
           },
           {
-            "name": "trades_created",
-            "type": "u32"
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TradeCompleted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trade",
+            "type": "pubkey"
           },
           {
-            "name": "trades_completed",
-            "type": "u32"
-          },
-          {
-            "name": "milestones_released",
-            "type": "u32"
-          },
-          {
-            "name": "milestones_on_time",
-            "type": "u32"
-          },
-          {
-            "name": "refunds",
-            "type": "u32"
-          },
-          {
-            "name": "volume_released",
-            "type": "u64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
@@ -1088,144 +1705,30 @@
       }
     },
     {
-      "name": "TradeCancelled",
+      "name": "TradeStatus",
       "type": {
-        "kind": "struct",
-        "fields": [
+        "kind": "enum",
+        "variants": [
           {
-            "name": "trade",
-            "type": "pubkey"
+            "name": "Created"
           },
           {
-            "name": "timestamp",
-            "type": "i64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "DeliverySubmitted",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "trade",
-            "type": "pubkey"
+            "name": "Funded"
           },
           {
-            "name": "index",
-            "type": "u8"
+            "name": "Completed"
           },
           {
-            "name": "evidence_hash",
-            "type": {
-              "array": [
-                "u8",
-                32
-              ]
-            }
-          },
-          {
-            "name": "evidence_uri",
-            "type": "string"
-          },
-          {
-            "name": "timestamp",
-            "type": "i64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "MilestoneReleased",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "trade",
-            "type": "pubkey"
-          },
-          {
-            "name": "index",
-            "type": "u8"
-          },
-          {
-            "name": "amount",
-            "type": "u64"
-          },
-          {
-            "name": "by_timeout",
-            "type": "bool"
-          },
-          {
-            "name": "timestamp",
-            "type": "i64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "MilestoneRefunded",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "trade",
-            "type": "pubkey"
-          },
-          {
-            "name": "index",
-            "type": "u8"
-          },
-          {
-            "name": "amount",
-            "type": "u64"
-          },
-          {
-            "name": "timestamp",
-            "type": "i64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "CancelRequested",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "trade",
-            "type": "pubkey"
-          },
-          {
-            "name": "by",
-            "type": "pubkey"
-          },
-          {
-            "name": "timestamp",
-            "type": "i64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "TradeCompleted",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "trade",
-            "type": "pubkey"
-          },
-          {
-            "name": "timestamp",
-            "type": "i64"
+            "name": "Cancelled"
           }
         ]
       }
     },
     {
       "name": "UserProfile",
+      "docs": [
+        "Public, self-published profile. PDA: [\"profile\", owner]."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1256,22 +1759,6 @@
           {
             "name": "bump",
             "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "ProfileUpdated",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "owner",
-            "type": "pubkey"
-          },
-          {
-            "name": "timestamp",
-            "type": "i64"
           }
         ]
       }
