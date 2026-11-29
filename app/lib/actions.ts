@@ -25,11 +25,13 @@ export async function sendIxs(connection: Connection, wallet: WalletContextState
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight });
   tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 5_000 }), ...ixs);
-  // Phantom's Wallet Standard adapter can fail with a generic error even when
-  // the injected provider can sign. Prefer that path, else use the adapter.
+  // Phantom's Wallet Standard adapter can fail with an empty error when its
+  // active account or chain doesn't match. Use the injected provider directly
+  // for Phantom, and require its account to match the connected wallet.
   const signature =
-    (await phantomSendTransaction(connection, wallet.publicKey.toBase58(), tx)) ??
-    (await wallet.sendTransaction(tx, connection, { preflightCommitment: "confirmed" }));
+    wallet.wallet?.adapter.name === "Phantom"
+      ? (await phantomSendTransaction(connection, wallet.publicKey.toBase58(), tx, { strict: true }))!
+      : await wallet.sendTransaction(tx, connection, { preflightCommitment: "confirmed" });
   const res = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
   if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
   return { signature };
@@ -44,11 +46,18 @@ export function explainError(err: unknown): string {
     if (!e || depth > 4) return;
     if (typeof e === "string") return void parts.push(e);
     if (e instanceof Error) parts.push(e.message);
-    const o = e as { logs?: string[]; error?: unknown; cause?: unknown; transactionLogs?: string[] };
+    const o = e as Record<string, unknown> & { logs?: string[]; transactionLogs?: string[] };
+    if (!(e instanceof Error) && typeof o.message === "string") parts.push(o.message);
+    for (const key of ["errorMessage", "reason", "name", "code"] as const) {
+      const value = o[key];
+      if (typeof value === "string" && value.trim()) parts.push(value);
+      else if (typeof value === "number") parts.push(String(value));
+    }
     if (Array.isArray(o.logs)) parts.push(...o.logs);
     if (Array.isArray(o.transactionLogs)) parts.push(...o.transactionLogs);
     visit(o.error, depth + 1);
     visit(o.cause, depth + 1);
+    visit(o.data, depth + 1);
   };
   visit(err);
   const text = parts.join("\n");
@@ -72,7 +81,7 @@ export function explainError(err: unknown): string {
     .flatMap((part) => part.split("\n"))
     .map((line) => line.trim())
     .find((line) => line.length > 0 && !generic.test(line));
-  return detail?.slice(0, 300) || "Something went wrong.";
+  return detail?.slice(0, 300) || "The wallet didn't return a reason. Check that the correct party wallet is selected, then try again.";
 }
 
 // ---------- Helpers ----------

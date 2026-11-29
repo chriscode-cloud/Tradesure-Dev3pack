@@ -208,6 +208,7 @@ export function useTx() {
         toast({ kind: "success", title: successTitle, signature });
         return signature;
       } catch (e) {
+        console.error("TradeSure transaction failed", e);
         toast({ kind: "error", title: "Not completed", detail: explainError(e) });
         return null;
       } finally {

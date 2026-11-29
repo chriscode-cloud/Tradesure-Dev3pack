@@ -1,4 +1,5 @@
 import type { Connection, Transaction, VersionedTransaction } from "@solana/web3.js";
+import { shortAddr } from "./format";
 
 type PhantomProvider = {
   isPhantom?: boolean;
@@ -46,11 +47,22 @@ export async function phantomSendTransaction(
   connection: Connection,
   expectedAddress: string,
   transaction: Transaction,
+  options: { strict?: boolean } = {},
 ): Promise<string | null> {
   const phantom = getPhantomProvider();
-  if (!phantom) return null;
+  if (!phantom) {
+    if (options.strict) throw new Error("Phantom isn't detected. Unlock the extension and refresh this page.");
+    return null;
+  }
   const current = phantom.publicKey?.toString();
-  if (current && current !== expectedAddress) return null;
+  if (current && current !== expectedAddress) {
+    if (options.strict) {
+      throw new Error(
+        `Phantom is on ${shortAddr(current)} but this action needs ${shortAddr(expectedAddress)}. Switch to that account in Phantom and try again.`,
+      );
+    }
+    return null;
+  }
 
   if (typeof phantom.signTransaction === "function") {
     const signed = await phantom.signTransaction(transaction);
@@ -58,7 +70,8 @@ export async function phantomSendTransaction(
   }
   if (typeof phantom.signAndSendTransaction === "function") {
     const result = await phantom.signAndSendTransaction(transaction, connection);
-    return typeof result.signature === "string" ? result.signature : null;
+    if (typeof result.signature === "string") return result.signature;
   }
+  if (options.strict) throw new Error("This Phantom version can't sign transactions. Update Phantom and try again.");
   return null;
 }

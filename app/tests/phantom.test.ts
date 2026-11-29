@@ -53,4 +53,8 @@ test("never signs with a Phantom account that does not match the connected walle
   });
   assert.equal(phantomSigner(ADDRESS), null);
   assert.equal(await phantomSendTransaction({} as Connection, ADDRESS, {} as Transaction), null);
+  await assert.rejects(
+    phantomSendTransaction({} as Connection, ADDRESS, {} as Transaction, { strict: true }),
+    /Switch to that account in Phantom/,
+  );
 });
