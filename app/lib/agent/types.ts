@@ -41,7 +41,7 @@ export interface AgentResponse {
   draft: Draft;
   /** A base58 address found verbatim in the user's input. Shown as a suggestion; the user must click to use it. */
   suggested_buyer_wallet: string | null;
-  source: "basic-parser";
+  source: "basic-parser" | "gemini-backend";
 }
 
 export interface AgentContext {

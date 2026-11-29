@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { draftWithBackend } from "@/lib/agent/backend";
 import { draftLocally } from "@/lib/agent/local";
 import type { AgentResponse, Flag } from "@/lib/agent/types";
 import { Button, Notice } from "@/components/ui";
@@ -22,19 +23,35 @@ export function AgentPanel({ onDraft }: { onDraft: (r: AgentResponse) => void })
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AgentResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [source, setSource] = useState<"ai" | "local" | null>(null);
 
-  function run() {
+  async function run() {
     setError(null);
+    setLoading(true);
+    setSource(null);
     try {
-      const response = draftLocally(text, {
+      const ctx = {
         nowMs: Date.now(),
         tzOffsetMin: new Date().getTimezoneOffset(),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      });
+      };
+
+      // Try the backend Gemini agent first; fall back to local parser
+      let response = await draftWithBackend(text, ctx);
+      if (response) {
+        setSource("ai");
+      } else {
+        response = draftLocally(text, ctx);
+        setSource("local");
+      }
+
       setResult(response);
       onDraft(response);
     } catch (cause) {
       setError((cause as Error).message);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -44,7 +61,9 @@ export function AgentPanel({ onDraft }: { onDraft: (r: AgentResponse) => void })
     <div className="rounded-3xl bg-forest p-5 text-paper sm:p-6">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-xl font-semibold">Trade assistant</h2>
-        <span className="rounded-full bg-paper/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-paper/70">Drafts only · never signs</span>
+        <span className="rounded-full bg-paper/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-paper/70">
+          Drafts only · never signs
+        </span>
       </div>
       <p className="mt-1 text-sm text-paper/70">Paste the WhatsApp chat or describe the deal in a sentence. Edit anything it gets wrong.</p>
 
@@ -65,8 +84,14 @@ export function AgentPanel({ onDraft }: { onDraft: (r: AgentResponse) => void })
       </div>
 
       <div className="mt-4 flex items-center justify-end gap-2">
-        <Button variant="accent" onClick={run} disabled={!text.trim()}>
-          Draft trade
+        {source === "local" && !loading && (
+          <span className="text-xs text-paper/50">AI offline · used local parser</span>
+        )}
+        {source === "ai" && !loading && (
+          <span className="text-xs text-paper/50">✦ Gemini AI</span>
+        )}
+        <Button variant="accent" onClick={run} disabled={!text.trim() || loading}>
+          {loading ? "Thinking…" : "Draft trade"}
         </Button>
       </div>
 
