@@ -5,7 +5,7 @@ import { ProfileLookup } from "@/components/ProfileLookup";
 import { BrandLink } from "@/components/Brand";
 import { FooterNav } from "@/components/FooterNav";
 import { TradingWorkspace } from "@/components/TradingWorkspace";
-import { ArrowRight, Check, CheckCircle, Clock, Lock, Shield, Sparkle, Wallet } from "@/components/Icons";
+import { ArrowRight, Check, CheckCircle, Clock, List, Lock, Plus, Shield, Sparkle, User, Wallet } from "@/components/Icons";
 import { Button } from "@/components/ui";
 import { useConnectWallet } from "@/components/ConnectWalletProvider";
 
@@ -47,12 +47,142 @@ const GUARANTEES = [
   },
 ];
 
-const MILESTONES = [
-  { label: "Initial concepts", amount: "50.00", status: "Paid to seller", tone: "bg-forest-100 text-forest" },
-  { label: "Final files", amount: "50.00", status: "Delivered · in review", tone: "bg-sky-100 text-sky" },
+const ACTIVITY = [
+  {
+    title: "Brand identity",
+    note: "From Studio Nord · 10:24",
+    amount: "+250.00",
+    status: "Paid",
+    tone: "bg-forest-100 text-forest",
+    amountTone: "text-forest",
+    icon: Wallet,
+    iconTone: "bg-forest-100 text-forest",
+  },
+  {
+    title: "Landing page",
+    note: "To Amos · 09:10",
+    amount: "−120.00",
+    status: "Escrow",
+    tone: "bg-sky-100 text-sky",
+    amountTone: "text-ink",
+    icon: Lock,
+    iconTone: "bg-sky-100 text-sky",
+  },
+  {
+    title: "Logo concepts",
+    note: "From Ama’s Bakery · Yesterday",
+    amount: "+80.00",
+    status: "Review",
+    tone: "bg-marigold-100 text-[#8a5a0b]",
+    amountTone: "text-forest",
+    icon: Clock,
+    iconTone: "bg-marigold-100 text-[#8a5a0b]",
+  },
 ];
 
-const TRUST_POINTS = ["SPL USDC", "Program-owned PDA", "Onchain record"];
+const ACTIONS = [
+  { label: "New", icon: Plus },
+  { label: "Fund", icon: Wallet },
+  { label: "Release", icon: Shield },
+  { label: "Profile", icon: User },
+];
+
+const TRUST_POINTS = ["AI-drafted terms", "SPL USDC escrow", "Onchain record"];
+
+/** A mobile-banking style view of the same escrow data, used as the hero preview. */
+function BankingPreview() {
+  return (
+    <div className="relative mx-auto w-full max-w-[23rem]">
+      <div className="rounded-[2.5rem] border border-line bg-[#14231c] p-2 shadow-lift">
+        <div className="overflow-hidden rounded-[2rem] bg-paper">
+          {/* Faux status bar keeps the preview unmistakably phone-first. */}
+          <div className="flex items-center justify-between px-5 pb-1 pt-3 font-mono text-[10px] font-semibold text-ink">
+            <span>9:41</span>
+            <span className="flex items-center gap-1" aria-hidden>
+              <span className="h-1.5 w-1.5 rounded-full bg-forest" />
+              <span className="h-1.5 w-3 rounded-full bg-forest" />
+              <span className="h-1.5 w-4 rounded-full border border-forest/40" />
+            </span>
+          </div>
+
+          <div className="px-4 pb-4">
+            <div className="relative isolate overflow-hidden rounded-[1.5rem] bg-forest p-4 text-paper">
+              <div className="pointer-events-none absolute -right-12 -top-16 -z-10 h-48 w-48 rounded-full border border-paper/10 bg-paper/[0.04] blur-xl" />
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-paper/60">Total balance</p>
+                <span className="rounded-full bg-paper/10 px-2 py-0.5 text-[10px] font-semibold text-paper/80">All trades</span>
+              </div>
+              <p className="mt-2 font-display text-[2rem] font-semibold leading-none tabular">
+                12,480.00 <span className="font-sans text-xs font-medium text-paper/60">USDC</span>
+              </p>
+              <div className="mt-3 flex items-center gap-2">
+                <span className="rounded-full bg-lime-100 px-2 py-0.5 text-[10px] font-semibold text-lime">+8.2%</span>
+                <span className="text-[11px] text-paper/60">settled this month</span>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-4 gap-2">
+              {ACTIONS.map(({ label, icon: Icon }) => (
+                <div key={label} className="flex flex-col items-center gap-1.5">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-line bg-card text-forest shadow-sm">
+                    <Icon className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className="text-[10px] font-semibold text-muted">{label}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between">
+              <h3 className="font-display text-base font-semibold">Recent activity</h3>
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-forest">See all <ArrowRight className="h-3 w-3" /></span>
+            </div>
+            <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Today</p>
+
+            <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-card">
+              {ACTIVITY.map(({ title, note, amount, status, tone, amountTone, icon: Icon, iconTone }) => (
+                <li key={title} className="flex items-center gap-2.5 px-3 py-2.5">
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${iconTone}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold text-ink">{title}</span>
+                    <span className="block truncate text-[10px] text-muted">{note}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className={`block font-mono text-[13px] font-semibold tabular ${amountTone}`}>{amount}</span>
+                    <span className={`mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${tone}`}>{status}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-4 flex items-center justify-around border-t border-line pt-3">
+              {[
+                { label: "Home", icon: Sparkle, active: true },
+                { label: "Trades", icon: List, active: false },
+                { label: "New", icon: Plus, active: false },
+                { label: "Profile", icon: User, active: false },
+              ].map(({ label, icon: Icon, active }) => (
+                <span key={label} className={`flex flex-col items-center gap-0.5 ${active ? "text-forest" : "text-muted/60"}`}>
+                  <Icon className="h-4 w-4" />
+                  <span className="text-[9px] font-semibold">{label}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="absolute -left-20 top-28 hidden w-48 rounded-2xl border border-line bg-card p-4 shadow-lift lg:block">
+        <p className="flex items-center gap-2 text-xs font-semibold text-muted"><Wallet className="h-4 w-4 text-forest" /> Non-custodial</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted">Funds sit in a program PDA, never with TradeSure.</p>
+      </div>
+      <div className="absolute -bottom-4 right-0 hidden items-center gap-2 rounded-full border border-line bg-card px-3.5 py-2 text-xs font-semibold shadow-card lg:inline-flex">
+        <CheckCircle className="h-4 w-4 text-forest" /> Terms enforced by code
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const { authenticated } = useConnectWallet();
@@ -63,100 +193,41 @@ export default function Home() {
 
   return (
     <main className="overflow-hidden">
-      {/* Hero: clear statement, one primary action, no decorative noise. */}
+      {/* Hero: mobile-banking style preview, stacked on phones and paired with the copy on laptop. */}
       <section className="border-b border-line bg-paper">
-        <div className="mx-auto max-w-6xl px-4 pt-14 text-center sm:px-6 sm:pt-20">
-          <p className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 text-xs font-semibold text-muted shadow-card">
-            <Wallet className="h-3.5 w-3.5 text-forest" />
-            SPL USDC escrow on Solana
-          </p>
-          <h1 className="mx-auto mt-7 max-w-4xl font-display text-[2.6rem] font-semibold leading-[1.08] tracking-[-0.035em] sm:text-6xl lg:text-[4.25rem]">
-            Deliver with confidence.
-            <br />
-            <span className="text-forest">Get paid with proof.</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-relaxed text-muted sm:text-lg">
-            &ldquo;I&rsquo;ll pay you after&rdquo; costs small businesses every day. TradeSure turns a chat deal into an onchain agreement that pays out by rules neither side can break.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/new">
-              <Button size="lg" className="gap-2">Create a trade <ArrowRight className="h-4 w-4" /></Button>
-            </Link>
-            <Link href="#how-it-works">
-              <Button size="lg" variant="secondary">See how it works</Button>
-            </Link>
+        <div className="mx-auto max-w-6xl px-4 pt-12 sm:px-6 sm:pt-16 lg:grid lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-14 lg:pb-24">
+          <div className="text-center lg:text-left">
+            <p className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 text-xs font-semibold text-muted shadow-card">
+              <Sparkle className="h-3.5 w-3.5 text-forest" />
+              AI-drafted terms, onchain enforcement
+            </p>
+            <h1 className="mx-auto mt-7 max-w-2xl font-display text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.035em] sm:text-5xl lg:mx-0 lg:text-[3.5rem]">
+              Turn a chat deal into
+              <span className="block text-forest">a paid agreement.</span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-relaxed text-muted sm:text-lg lg:mx-0">
+              TradeSure reads the deal, drafts fair milestones, and locks USDC in escrow. Proof goes in; payment goes out. No chasing, no awkward follow-ups.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+              <Link href="/new">
+                <Button size="lg" className="gap-2">Create a trade <ArrowRight className="h-4 w-4" /></Button>
+              </Link>
+              <Link href="#how-it-works">
+                <Button size="lg" variant="secondary">See how it works</Button>
+              </Link>
+            </div>
+            <ul className="mx-auto mt-7 flex max-w-2xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-muted lg:mx-0 lg:justify-start">
+              {TRUST_POINTS.map((point) => (
+                <li key={point} className="inline-flex items-center gap-1.5">
+                  <CheckCircle className="h-4 w-4 text-forest" />
+                  {point}
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="mx-auto mt-7 flex max-w-2xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-muted">
-            {TRUST_POINTS.map((point) => (
-              <li key={point} className="inline-flex items-center gap-1.5">
-                <CheckCircle className="h-4 w-4 text-forest" />
-                {point}
-              </li>
-            ))}
-          </ul>
-        </div>
 
-        {/* Product preview: a calm, real-looking trade card rather than a toy mockup. */}
-        <div className="relative mx-auto mt-14 max-w-6xl px-4 pb-20 sm:px-6 sm:pb-24">
-          <div className="mx-auto max-w-[23rem]">
-            <div className="absolute -left-24 top-20 hidden w-52 rounded-2xl border border-line bg-card p-4 shadow-lift lg:block">
-              <p className="flex items-center gap-2 text-xs font-semibold text-muted"><Lock className="h-4 w-4 text-forest" /> In escrow</p>
-              <p className="mt-2 font-mono text-xl font-semibold tabular">100.00 <span className="text-xs font-medium text-muted">USDC</span></p>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted">Held in a program-owned PDA</p>
-            </div>
-            <div className="absolute -right-24 top-44 hidden w-56 rounded-2xl border border-line bg-card p-4 shadow-lift lg:block">
-              <p className="flex items-center gap-2 text-xs font-semibold text-muted"><Clock className="h-4 w-4 text-forest" /> Auto-release</p>
-              <p className="mt-2 font-display text-2xl font-semibold text-forest">72h</p>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted">Silence can&rsquo;t block payment</p>
-            </div>
-
-            <div className="relative rounded-[1.75rem] border border-line bg-card p-5 shadow-lift sm:p-6">
-              <div className="mb-5 flex items-center justify-between border-b border-line pb-4">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-forest text-paper"><Check className="h-4 w-4" /></span>
-                  <span className="font-display text-base font-semibold">TradeSure</span>
-                </div>
-                <span className="rounded-full bg-forest-100 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-forest">Live preview</span>
-              </div>
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="font-display text-xl font-semibold leading-snug">Logo design for Ama&rsquo;s Bakery</h2>
-                <span className="shrink-0 rounded-full bg-sky-100 px-2 py-1 text-[10px] font-semibold text-sky">In escrow</span>
-              </div>
-              <p className="mt-3 font-mono text-2xl font-semibold tabular">100.00 <span className="text-xs font-medium text-muted">USDC</span></p>
-              <div className="mt-3 flex items-center justify-between text-[11px] font-medium text-muted">
-                <span>50% settled</span><span>Part 2 of 2</span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper-2">
-                <div className="h-full w-1/2 rounded-full bg-forest" />
-              </div>
-              <div className="dotted-rule my-5" />
-              <ol className="space-y-3.5">
-                {MILESTONES.map((m, i) => (
-                  <li key={m.label} className="flex gap-3">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-forest-100 font-mono text-[11px] font-semibold text-forest">{i + 1}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="truncate text-sm font-semibold">{m.label}</p>
-                        <p className="font-mono text-sm tabular">{m.amount}</p>
-                      </div>
-                      <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${m.tone}`}>{m.status}</span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <div className="dotted-rule my-5" />
-              <p className="flex gap-2.5 rounded-2xl bg-paper/70 p-3 text-xs leading-relaxed text-muted">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
-                If the buyer doesn&rsquo;t approve within <strong className="font-semibold text-ink">72 hours</strong>, the seller is paid automatically.
-              </p>
-              <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-                <span>Non-custodial</span><span>SPL USDC · PDA escrow</span>
-              </div>
-            </div>
-            <div className="absolute -bottom-3 left-1/2 hidden -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-card px-3.5 py-2 text-xs font-semibold shadow-card sm:inline-flex">
-              <CheckCircle className="h-4 w-4 text-forest" />
-              Terms enforced by code, not promises
-            </div>
+          <div className="mt-14 lg:mt-0">
+            <BankingPreview />
           </div>
         </div>
       </section>
@@ -166,7 +237,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">From chat to paid in three steps</h2>
-            <p className="max-w-sm text-sm leading-relaxed text-muted">No invoices to chase, no awkward follow-ups. The agreement does the remembering.</p>
+            <p className="max-w-sm text-sm leading-relaxed text-muted">The agreement remembers the rules so you don&rsquo;t have to ask twice.</p>
           </div>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {STEPS.map((step) => (
@@ -185,24 +256,26 @@ export default function Home() {
 
       {/* Guarantees + lookup */}
       <section id="guarantees" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
-        <div className="grid gap-4 md:grid-cols-3">
-          {GUARANTEES.map((g) => (
-            <article id={g.id} key={g.who} className="scroll-mt-24 rounded-2xl border border-line bg-card p-6 shadow-card">
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-100 text-forest"><g.icon className="h-[18px] w-[18px]" /></span>
-                <h3 className="font-display text-xl font-semibold">{g.who}</h3>
-              </div>
-              <p className="mt-3 text-sm text-muted">{g.note}</p>
-              <ul className="mt-4 space-y-3 border-t border-line pt-4">
-                {g.lines.map((line) => (
-                  <li key={line} className="flex gap-2.5 text-sm">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
+        <div className="grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {GUARANTEES.map((g) => (
+              <article id={g.id} key={g.who} className="scroll-mt-24 rounded-2xl border border-line bg-card p-6 shadow-card">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-100 text-forest"><g.icon className="h-[18px] w-[18px]" /></span>
+                  <h3 className="font-display text-xl font-semibold">{g.who}</h3>
+                </div>
+                <p className="mt-3 text-sm text-muted">{g.note}</p>
+                <ul className="mt-4 space-y-3 border-t border-line pt-4">
+                  {g.lines.map((line) => (
+                    <li key={line} className="flex gap-2.5 text-sm">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
           <div id="check-seller" className="scroll-mt-24 rounded-2xl bg-forest p-6 text-paper shadow-card">
             <h3 className="font-display text-xl font-semibold">Check a seller</h3>
             <p className="mt-1 text-sm leading-relaxed text-paper/75">Every completed trade is recorded on Solana. Paste a wallet to see its verified history.</p>

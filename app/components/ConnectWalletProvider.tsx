@@ -35,6 +35,32 @@ const FEATURED = [
 const isReady = (entry: Wallet) =>
   entry.readyState === WalletReadyState.Installed || entry.readyState === WalletReadyState.Loadable;
 
+type PhantomProvider = {
+  isPhantom?: boolean;
+  publicKey?: { toString(): string };
+  signMessage?: (message: Uint8Array) => Promise<{ signature: Uint8Array | number[] | string }>;
+};
+
+/**
+ * Phantom often registers as a Wallet Standard wallet whose account omits the
+ * `solana:signMessage` feature. The adapter then hides `signMessage`, although
+ * Phantom's injected provider still supports it. Use that provider directly so
+ * Sign-In with Solana keeps working.
+ */
+function phantomSigner(expectedAddress: string): ((message: Uint8Array) => Promise<Uint8Array>) | null {
+  if (typeof window === "undefined") return null;
+  const phantom = (window as Window & { phantom?: { solana?: PhantomProvider } }).phantom?.solana;
+  if (!phantom?.isPhantom || typeof phantom.signMessage !== "function") return null;
+  const current = phantom.publicKey?.toString();
+  if (current && current !== expectedAddress) return null;
+  return async (message) => {
+    const { signature } = await phantom.signMessage!(message);
+    if (signature instanceof Uint8Array) return signature;
+    if (Array.isArray(signature)) return Uint8Array.from(signature);
+    throw new Error("Phantom returned an unexpected signature format. Update Phantom and try again.");
+  };
+}
+
 /** Official Solana logomark: three stacked parallelograms in the brand gradient. */
 function SolanaMark({ className = "" }: { className?: string }) {
   return (
@@ -234,17 +260,28 @@ export function ConnectWalletProvider({ children }: { children: ReactNode }) {
   };
 
   const signIn = async () => {
-    if (!publicKey || !signMessage) {
-      setError("This wallet can't sign messages. Choose a wallet that supports Sign-In with Solana.");
+    if (!publicKey) {
+      setError("Connect a wallet first, then approve the signature request.");
+      return;
+    }
+    const address = publicKey.toBase58();
+    // Wallet Standard can hide signMessage even when Phantom's injected
+    // provider supports it. Fall back to that provider before giving up.
+    const fallbackSigner = signMessage ? null : phantomSigner(address);
+    if (!signMessage && !fallbackSigner) {
+      setError(
+        `${wallet?.adapter.name ?? "This wallet"} can't sign messages. Update your wallet extension or choose one that supports Sign-In with Solana.`,
+      );
       return;
     }
     setSigning(true);
     setError(null);
     try {
       // 1. Ask the backend for the message and nonce. The browser cannot alter it.
-      const challenge = await authApi.challenge(publicKey.toBase58());
+      const challenge = await authApi.challenge(address);
       // 2. Prove wallet ownership by signing the server-issued message.
-      const signature = await signMessage(new TextEncoder().encode(challenge.message));
+      const messageBytes = new TextEncoder().encode(challenge.message);
+      const signature = signMessage ? await signMessage(messageBytes) : await fallbackSigner!(messageBytes);
       // 3. The backend verifies the signature and sets the session cookie.
       //    Only its response makes this app treat the user as authenticated.
       const session = await authApi.verify(challenge.message, Array.from(signature));

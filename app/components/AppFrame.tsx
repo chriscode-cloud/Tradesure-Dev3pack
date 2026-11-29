@@ -57,9 +57,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => (href === "/" ? path === "/" : path?.startsWith(href.split("/")[1] === "profile" ? "/profile" : href));
 
   return (
-    <div className="min-h-dvh bg-[radial-gradient(ellipse_at_78%_0%,rgba(219,233,225,0.58),transparent_38%),#f7f8f5] lg:pl-[17rem]">
+    <div className="user-app min-h-dvh bg-[radial-gradient(ellipse_at_78%_0%,rgba(225,233,243,0.72),transparent_38%),var(--color-paper)] lg:pl-[17rem]">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[17rem] flex-col bg-[#102f26] px-5 py-6 text-white shadow-[12px_0_40px_-28px_rgba(12,39,30,0.7)] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[17rem] flex-col bg-[#24364e] px-5 py-6 text-white shadow-[12px_0_40px_-28px_rgba(20,37,59,0.55)] lg:flex">
         <div className="px-1 text-white [&_span]:text-white">
           <BrandLink className="text-white" />
         </div>
@@ -79,7 +79,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               >
                 <Icon className="h-[18px] w-[18px]" />
                 {label}
-                {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#c3e8a0]" aria-hidden />}
+                {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#f5b68e]" aria-hidden />}
               </Link>
             );
           })}
@@ -87,7 +87,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
         <div className="mt-auto space-y-3">
           <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#c3e8a0]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#f5b68e]">
               <Shield className="h-4 w-4" />
               Network
             </div>
@@ -117,7 +117,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-forest" />
+              <span className="h-1.5 w-1.5 rounded-full bg-marigold" />
               {CLUSTER}
             </span>
             <Link href={`/profile/${address}`} className="hidden h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-forest transition hover:border-forest/40 sm:inline-flex" aria-label="View your profile">

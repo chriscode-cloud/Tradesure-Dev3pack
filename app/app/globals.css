@@ -21,9 +21,9 @@
   --color-lime-100: #e7f1d4;
   --color-sand: #d9c8a1;
 
-  --font-display: var(--font-fraunces), Georgia, serif;
-  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --shadow-card: 0 1px 2px rgba(20, 35, 28, 0.04), 0 18px 40px -32px rgba(15, 61, 46, 0.45);
   --shadow-lift: 0 24px 60px -32px rgba(15, 61, 46, 0.55);
@@ -40,6 +40,32 @@ body {
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
   background: var(--color-paper);
+}
+
+/* Signed-in product surfaces use a cooler slate and coral palette while
+   preserving the same calm, rounded card language as the public site. */
+.user-app {
+  --color-paper: #f2f4f7;
+  --color-paper-2: #e8edf2;
+  --color-card: #ffffff;
+  --color-line: #dfe5ec;
+  --color-ink: #1a2a3e;
+  --color-muted: #68788a;
+  --color-forest: #2c4565;
+  --color-forest-600: #385a81;
+  --color-forest-100: #e4ebf3;
+  --color-marigold: #e98b61;
+  --color-marigold-100: #fbe9df;
+  --color-sky: #397a9c;
+  --color-sky-100: #e1f0f6;
+  --color-clay: #b5574f;
+  --color-clay-100: #f7e7e4;
+  --shadow-card: 0 1px 2px rgba(26, 42, 62, 0.035), 0 18px 40px -32px rgba(36, 54, 78, 0.24);
+  --shadow-lift: 0 24px 60px -32px rgba(36, 54, 78, 0.32);
+}
+
+.user-app .skeleton {
+  background-image: linear-gradient(90deg, var(--color-paper-2) 0%, #f8fafc 50%, var(--color-paper-2) 100%);
 }
 
 ::selection {
