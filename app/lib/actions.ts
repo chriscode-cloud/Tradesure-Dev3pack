@@ -4,6 +4,7 @@ import { ASSOCIATED_TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInst
 import { ComputeBudgetProgram, Connection, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import rawIdl from "@/idl/tradesure.json";
 import { labelToBytes } from "./format";
+import { phantomSendTransaction } from "./phantom";
 import { type TradesureProgram, profilePda, randomTradeId, statsPda, tokenProgramFor, tradePda, vaultAddress } from "./program";
 import type { Trade } from "./types";
 
@@ -24,7 +25,11 @@ export async function sendIxs(connection: Connection, wallet: WalletContextState
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight });
   tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 5_000 }), ...ixs);
-  const signature = await wallet.sendTransaction(tx, connection, { preflightCommitment: "confirmed" });
+  // Phantom's Wallet Standard adapter can fail with a generic error even when
+  // the injected provider can sign. Prefer that path, else use the adapter.
+  const signature =
+    (await phantomSendTransaction(connection, wallet.publicKey.toBase58(), tx)) ??
+    (await wallet.sendTransaction(tx, connection, { preflightCommitment: "confirmed" }));
   const res = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
   if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
   return { signature };
@@ -56,10 +61,18 @@ export function explainError(err: unknown): string {
   const anchor = text.match(/Error Code: (\w+)\. Error Number: (\d+)\. Error Message: ([^\n.]+)/);
   if (anchor) return ERRORS.get(Number(anchor[2])) ?? anchor[3];
   if (/User rejected|rejected the request/i.test(text)) return "You cancelled the request in your wallet.";
+  if (/unknown signer|signature verification failure|WalletAccountError/i.test(text)) return "The wrong wallet is connected. Switch to the party shown on this trade and try again.";
   if (/insufficient funds|insufficient lamports|0x1\b/i.test(text)) return "Not enough SOL or USDC in this wallet to cover the transaction.";
   if (/AccountNotInitialized|could not find account|0xbc4/i.test(text)) return "A required account does not exist yet (is the program deployed and the token account created?).";
   if (/blockhash not found|block height exceeded/i.test(text)) return "The network was slow and the request expired. Please try again.";
-  return parts[0]?.slice(0, 200) || "Something went wrong.";
+  // Wallets often wrap the real failure in "Unexpected error"; keep the first
+  // specific line from logs, causes or nested error objects instead of hiding it.
+  const generic = /^(?:error:\s*)?(?:unexpected error|error|walletsendtransactionerror|transaction simulation failed)$/i;
+  const detail = parts
+    .flatMap((part) => part.split("\n"))
+    .map((line) => line.trim())
+    .find((line) => line.length > 0 && !generic.test(line));
+  return detail?.slice(0, 300) || "Something went wrong.";
 }
 
 // ---------- Helpers ----------

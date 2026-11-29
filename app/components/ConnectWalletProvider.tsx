@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { useWallet, type Wallet } from "@solana/wallet-adapter-react";
 import { authApi } from "@/lib/auth/client";
+import { getPhantomProvider, phantomSigner } from "@/lib/phantom";
 
 type ConnectWalletContextValue = {
   open: () => void;
@@ -34,38 +35,6 @@ const FEATURED = [
 ];
 const isReady = (entry: Wallet) =>
   entry.readyState === WalletReadyState.Installed || entry.readyState === WalletReadyState.Loadable;
-
-type PhantomProvider = {
-  isPhantom?: boolean;
-  publicKey?: { toString(): string };
-  connect?: () => Promise<{ publicKey: { toString(): string } }>;
-  signMessage?: (message: Uint8Array) => Promise<{ signature: Uint8Array | number[] | string }>;
-};
-
-function getPhantomProvider(): PhantomProvider | null {
-  if (typeof window === "undefined") return null;
-  const provider = (window as Window & { phantom?: { solana?: PhantomProvider } }).phantom?.solana;
-  return provider?.isPhantom ? provider : null;
-}
-
-/**
- * Phantom often registers as a Wallet Standard wallet whose account omits the
- * `solana:signMessage` feature. The adapter then hides `signMessage`, although
- * Phantom's injected provider still supports it. Use that provider directly so
- * Sign-In with Solana keeps working.
- */
-function phantomSigner(expectedAddress: string): ((message: Uint8Array) => Promise<Uint8Array>) | null {
-  const phantom = getPhantomProvider();
-  if (!phantom || typeof phantom.signMessage !== "function") return null;
-  const current = phantom.publicKey?.toString();
-  if (current && current !== expectedAddress) return null;
-  return async (message) => {
-    const { signature } = await phantom.signMessage!(message);
-    if (signature instanceof Uint8Array) return signature;
-    if (Array.isArray(signature)) return Uint8Array.from(signature);
-    throw new Error("Phantom returned an unexpected signature format. Update Phantom and try again.");
-  };
-}
 
 /** Official Solana logomark: three stacked parallelograms in the brand gradient. */
 function SolanaMark({ className = "" }: { className?: string }) {
